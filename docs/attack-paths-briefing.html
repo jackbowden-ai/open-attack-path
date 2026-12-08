@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attack paths briefing</title>
+<meta name="claude:search" content="A plain-language meeting briefing on vulnerability chaining. It explains CVE, CWE, CVSS, EPSS, CISA KEV and NVD on a real example, charts the rise in published CVEs, and lays out a choice of tools in four stages (find, sort, map, prove) with how each works. Includes a chain demo where one fix breaks an attack path, a filterable tool catalogue, a step-by-step flow diagram for each stage, and a next-steps planner that builds a phased way forward from chosen outcomes and current set-up. Styled like a newspaper leader page with a presenter mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a briefing for a mixed, mostly non-developer audience; calm, exact, few terms
+   IDEA a newspaper leader page: the finding as headline, one working graphic per section, then the argument
+   PICTURE the chain demo (scanner view vs attacker view, one fix breaks the path); then a CVE ID card, a CVE-per-year chart, a find-sort-map-prove ladder
+   COLOUR white ground, ink #121212, red #e3120b for the attacker and the surge, slate #2e6f8e for defence, pale #e3ecf0 panels; night #10191e
+   TYPE Source Serif 4 600 for headlines + Inter for text and figures
+   LAYOUT laptop: headline across, graphic full width beneath; bands divided by rules. phone: one column, graphics stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--soft:light-dark(#4a5560,#a9b7c0);--red:light-dark(#d10f09,#ff5a4f);--slate:light-dark(#2e6f8e,#7fb6d1);--panel:light-dark(#e3ecf0,#182730);--rule:light-dark(#cfd8dd,#2c3d47);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Source Serif 4',Georgia,serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);max-width:22ch}
+h2{font-size:clamp(26px,3vw,36px);margin-bottom:12px;max-width:28ch}
+h3{font-size:21px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--slate)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px);border-top:1px solid var(--rule)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;align-items:center;gap:16px;padding:10px max(5vw,16px);position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.tab{background:var(--red);color:#fff;font-weight:700;padding:4px 10px;font-size:14px;flex:none}
+.nav{display:flex;gap:16px;flex-wrap:nowrap;overflow-x:auto;flex:1;scrollbar-width:none}
+.nav a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;font-weight:500;padding:8px 0}
+.nav a:hover{color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:6px;min-height:44px;padding:8px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lede{font-size:19px;color:var(--soft);margin-top:14px}
+.ask{margin-top:16px;padding:12px 16px;background:var(--panel);max-width:70ch}
+.note{font-size:13px;color:var(--soft)}
+.demo{margin-top:28px;border:1px solid var(--rule);background:color-mix(in srgb,var(--panel) 45%,var(--bg))}
+.dbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.dbar .sp{flex:1}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;border-left:0}
+select{font:inherit;font-size:16px;min-height:44px;padding:8px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink)}
+.stage{padding:20px 16px 8px}
+.chain{display:grid;align-items:stretch}
+.step{background:var(--bg);border:1px solid var(--rule);padding:14px;display:flex;flex-direction:column;gap:8px}
+.step .k{font-size:13px;color:var(--soft);font-weight:600}
+.step .t{font-weight:600;font-size:17px;line-height:1.3}
+.sev{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel);color:var(--ink);align-self:flex-start}
+.io{font-size:14px;color:var(--soft)}.io b{color:var(--ink);font-weight:600}
+.step button{margin-top:auto;font-size:14px;min-height:40px}
+.step.fixed{opacity:.55;border-style:dashed}.step.fixed .t{text-decoration:line-through}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--red);font-weight:700;font-size:13px;text-align:center;padding:6px}
+.arrow svg{width:46px;height:20px}.arrow.cut{color:var(--soft)}
+.goal{background:var(--red);color:#fff;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.goal.safe{background:var(--ok)}
+.goal .t{font-family:'Source Serif 4',Georgia,serif;font-size:22px;font-weight:600;line-height:1.15}
+.list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--bg);border:1px solid var(--rule);padding:12px 14px}
+.verdict{padding:12px 16px 18px;font-size:17px}.verdict b{color:var(--red)}
+.idwrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+.card{border:2px solid var(--ink);background:var(--bg)}
+.card .hd{background:var(--ink);color:var(--bg);padding:12px 16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline}
+.card .hd b{font-family:'Source Serif 4',Georgia,serif;font-size:24px}
+.fld{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:12px 16px;background:var(--bg);align-items:baseline}
+.fld:last-child{border-bottom:0}
+.fld .lab{font-weight:700;color:var(--slate)}
+.fld .val{font-size:15px}
+.fld .val b{font-size:18px}
+.fld[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--rule);box-shadow:inset 4px 0 0 var(--slate)}
+.explain{background:var(--panel);padding:20px 22px}
+.explain .q{font-family:'Source Serif 4',Georgia,serif;font-size:26px;font-weight:600;line-height:1.15;margin-bottom:10px}
+.explain dl{margin:12px 0 0;display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px 12px;font-size:15px}
+.explain dt{color:var(--soft)}.explain dd{margin:0}
+.gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 32px;margin-top:28px}
+.gloss div{border-top:1px solid var(--rule);padding:12px 0}
+.gloss b{display:block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));margin:22px 0;border-top:2px solid var(--ink)}
+.fig1{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule)}
+.fig1 .n{font-family:'Source Serif 4',Georgia,serif;font-size:clamp(34px,4vw,46px);font-weight:700;line-height:1;white-space:nowrap}
+.fig1 .n.r{color:var(--red)}
+.fig1 .l{font-size:15px;margin-top:6px}
+.fig1 .s{font-size:13px;color:var(--soft);margin-top:4px}
+.chart{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(6px,1.6vw,18px);height:300px;align-items:end;border-bottom:2px solid var(--ink);margin-top:8px}
+.col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center}
+.col .v{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;margin-bottom:4px;white-space:nowrap}
+.col .b{background:var(--slate);transform-origin:bottom}
+.col.hot .b{background:var(--red)}.col.hot .v{color:var(--red)}
+.yrs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(6px,1.6vw,18px);text-align:center;font-size:14px;color:var(--soft);padding-top:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px 36px}
+.cols>div{border-top:1px solid var(--rule);padding-top:12px}
+.ladder{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px}
+.rung{text-align:left;border-radius:0;border:1px solid var(--rule);border-left-width:0;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg);align-items:stretch;justify-content:flex-start}
+.rung:first-child{border-left-width:1px}
+.rung .nm{font-family:'Source Serif 4',Georgia,serif;font-size:26px;font-weight:600}
+.rung .sub{font-size:15px;color:var(--soft)}
+.rung ol{margin:4px 0 0;padding-left:20px;font-size:14px}
+.rung li{margin-bottom:4px}
+.rung .lv{display:block;height:6px;background:var(--panel)}.rung .lv i{display:block;height:100%;background:var(--slate)}
+.rung[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--rule);box-shadow:inset 0 4px 0 var(--red)}
+.rung[aria-pressed=true] .sub{color:var(--soft)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 14px;align-items:center}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.tool{border:1px solid var(--rule);padding:16px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.tool.own{border:2px dashed var(--slate)}
+.tool .who{font-size:13px;color:var(--soft)}
+.tool h3{font-size:22px;margin:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--panel)}
+.chip.st{background:var(--ink);color:var(--bg)}
+.tool p{font-size:15px;margin:4px 0}
+.tool .gw{font-size:14px;margin:0}.tool .gw b{color:var(--ok)}.tool .gw.w b{color:var(--red)}
+.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:6px 28px;background:var(--panel);padding:16px}
+.w{display:grid;grid-template-columns:minmax(0,1fr) 120px 22px;align-items:center;gap:10px;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--slate);height:32px}
+.w output{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.rank{display:grid;gap:6px;margin-top:10px}
+.rk{display:grid;grid-template-columns:minmax(0,20em) minmax(0,1fr) 4em;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}
+.rk .nm{font-weight:600}
+.bar{height:18px;background:var(--panel);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--slate);transition:width .4s}
+.rk.top1 .bar i{background:var(--red)}
+.rk .pc{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;border-bottom:1px solid var(--rule)}
+th{font-size:14px;color:var(--soft);font-weight:600;border-bottom:2px solid var(--ink)}
+td.c,th.c{text-align:center}td.c{font-weight:700;font-variant-numeric:tabular-nums}
+ol.q{padding-left:22px}ol.q li{margin-bottom:10px;max-width:70ch}
+.src{font-size:14px;color:var(--soft)}.src li{margin-bottom:6px}
+.pres-ctl{display:none}
+body.present .top .nav{display:none}
+body.present .pres-ctl{display:flex;gap:8px;align-items:center;flex:1;justify-content:flex-end}
+body.present main>section{display:none;min-height:calc(100svh - 66px);border-top:0}
+body.present main>section.on{display:block}
+.funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px;align-items:end}
+.fn{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;border:0;padding:0;background:none;border-radius:0;min-height:0}
+.fn .bk{background:var(--panel);display:flex;align-items:flex-end;padding:10px 12px;transition:background .25s}
+.fn .bn{font-family:'Source Serif 4',Georgia,serif;font-size:clamp(28px,3.4vw,42px);font-weight:700;line-height:1;white-space:nowrap}
+.fn .bl{font-size:14px;color:var(--soft)}
+.fn .sn{font-weight:700;font-size:17px}
+.fn[aria-pressed=true]{background:none;color:var(--ink)}
+.fn[aria-pressed=true] .bk{background:var(--slate);color:#fff}
+.fn[aria-pressed=true] .sn{color:var(--red)}
+.flow{display:flex;align-items:stretch;gap:0;margin-top:26px}
+.node{flex:1 1 0;border:1px solid var(--rule);padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.node .nk{font-size:13px;font-weight:700;color:var(--soft)}
+.node .nt{font-size:16px;font-weight:600;line-height:1.3}
+.node.io1{background:var(--panel)}
+.node.io2{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.node.io2 .nk{color:inherit;opacity:.75}
+.fa{flex:0 0 40px;display:flex;align-items:center;justify-content:center;color:var(--red)}
+.fa svg{width:30px;height:18px}
+.wwo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 36px;margin-top:26px}
+.wwo>div{border-top:2px solid var(--ink);padding-top:12px}
+.wwo h3{font-size:22px}
+.ex{margin-top:24px;background:var(--panel);padding:18px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.ex .tag{background:var(--red);color:#fff;font-weight:700;font-size:13px;padding:4px 10px;white-space:nowrap}
+.ex p{margin:0}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:28px 40px;margin-top:22px}
+.dcol{border-top:2px solid var(--ink);padding-top:12px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opt{font-size:15px;min-height:44px;border-radius:99px;padding:8px 14px;text-align:left}
+.qq{margin:14px 0 4px;font-weight:600}
+.plan{margin-top:32px;border-top:2px solid var(--ink);padding-top:16px}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:14px}
+.ph{border:1px solid var(--rule);border-left-width:0;padding:16px;background:var(--bg)}
+.ph:first-child{border-left-width:1px;background:var(--panel)}
+.ph .when{font-weight:700;color:var(--red);font-size:14px}
+.ph .stg{font-family:'Source Serif 4',Georgia,serif;font-size:22px;font-weight:600;margin:2px 0 8px}
+.ul{margin:6px 0 0;padding-left:20px}.ul li{margin-bottom:8px;max-width:70ch}
+.chg{margin:8px 0 12px}.chg b{display:block;font-size:14px;color:var(--soft)}
+@media(max-width:860px){.funnel{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{flex-direction:column}.fa{flex-basis:34px}.fa svg{transform:rotate(90deg)}.wwo{grid-template-columns:1fr}.dgrid{grid-template-columns:1fr}.phases{grid-template-columns:1fr}.ph{border-left-width:1px;border-top-width:0}.ph:first-child{border-top-width:1px}}
+@media(max-width:600px){.ex{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.anim .step,.anim .goal,.anim .arrow,.anim .row{animation:rise .45s both;animation-delay:calc(var(--i,0)*110ms)}.col .b{animation:grow .8s both;animation-delay:calc(var(--i,0)*90ms)}@keyframes rise{from{opacity:0;transform:translateY(8px)}}@keyframes grow{from{transform:scaleY(0)}}}
+@media(max-width:860px){.idwrap{grid-template-columns:1fr}.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}.rung:nth-child(3){border-left-width:1px}.rung:nth-child(n+3){border-top-width:0}}
+@media(max-width:600px){.row{grid-template-columns:1fr}.rk{grid-template-columns:minmax(0,1fr) 3.5em}.rk .bar{grid-column:1/-1;grid-row:2}.ladder{grid-template-columns:1fr}.rung{border-left-width:1px;border-top-width:0}.rung:first-child{border-top-width:1px}.col .v{font-size:11px}.chart{height:240px}.yrs{font-size:12px}table{font-size:13px}th,td{padding:6px 4px}.fld{grid-template-columns:6em minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="tab">Briefing</span>
+  <nav class="nav" aria-label="Sections">
+    <a href="#basics">The basics</a><a href="#surge">The surge</a><a href="#problem">What it means</a><a href="#tools">Tools</a><a href="#stages">How each stage works</a><a href="#discuss">Next steps</a><a href="#sources">Sources</a>
+  </nav>
+  <div class="pres-ctl"><button id="prev">Previous</button><span id="pcount" class="note"></span><button id="next">Next</button></div>
+  <button id="present" aria-pressed="false">Present</button>
+</header>
+<main>
+<section class="band" id="intro" style="border-top:0">
+<div class="wrap">
+  <h1>Security scanners judge each weakness on its own. Attackers combine them.</h1>
+  <p class="lede">Software weaknesses are being found faster than ever. Most teams still fix them one at a time, by a severity score. Attackers look for small weaknesses that join up into a way in.</p>
+  <p class="ask"><b>What we need from this meeting:</b> agree which kind of tool we try first, and who will answer the open questions at the end.</p>
+  <div class="demo" id="demo">
+    <div class="dbar">
+      <div class="seg" role="group" aria-label="View">
+        <button id="vScan" aria-pressed="false">How a scanner sees it</button><button id="vAtk" aria-pressed="true">How an attacker sees it</button>
+      </div>
+      <span class="sp"></span>
+      <label for="pick" class="note">Example</label>
+      <select id="pick"></select>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="stage" id="stage" aria-live="polite"></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+  <p class="note" style="margin-top:8px">Made-up examples built from common kinds of weakness, not findings from our own systems.</p>
+</div>
+</section>
+
+<section class="band" id="basics">
+<div class="wrap">
+  <h2>The basics: how a software weakness is named, described and rated</h2>
+  <p>Every publicly known weakness gets an ID and a set of labels from different organisations. Each label answers one question. Here they are on one famous example, Log4Shell, the 2021 flaw in a logging library used by millions of Java applications. Select a line on the card.</p>
+  <div class="idwrap">
+    <div class="card" role="group" aria-label="Log4Shell record">
+      <div class="hd"><b>Log4Shell</b><span>Apache Log4j, published 10 December 2021</span></div>
+      <div id="fields"></div>
+    </div>
+    <div class="explain" id="explain" aria-live="polite"></div>
+  </div>
+  <div class="gloss">
+    <div><b>Vulnerability</b>A mistake in software that someone could use to make it do something it shouldn’t.</div>
+    <div><b>Exploit</b>The method or code that actually takes advantage of a vulnerability.</div>
+    <div><b>Misconfiguration</b>Software that is fine in itself but set up unsafely, such as a database open to the whole internet.</div>
+    <div><b>Leaked secret</b>A password or key left somewhere it can be read, such as in code.</div>
+    <div><b>Scanner</b>A tool that lists what a project is built from and checks it against the public lists of known vulnerabilities.</div>
+    <div><b>Attack path (chain)</b>Several weaknesses used one after another, each one opening the door to the next.</div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="surge">
+<div class="wrap">
+  <h2>The surge: more than 100,000 new CVEs this year, double last year</h2>
+  <p>AI tools now find software flaws on their own, and more organisations publish what they find. The numbers have outgrown the systems that used to keep up with them.</p>
+  <div class="chart" id="chart" role="img" aria-label="CVEs published per year: 18,322 in 2020 rising to 48,150 in 2025 and over 100,000 in 2026 so far"></div>
+  <div class="yrs" id="yrs"></div>
+  <p class="note" style="margin-top:8px">CVEs published per year from NVD data (Stingrai analysis). 2026 is the count to 13 November (VulnCheck, via The Register); the full year will be higher.</p>
+  <div class="figs">
+    <div class="fig1"><div class="n r">263%</div><div class="l">rise in new CVEs sent to the US vulnerability database from 2020 to 2025</div><div class="s">NIST, April 2026</div></div>
+    <div class="fig1"><div class="n">Most</div><div class="l">new CVEs no longer get NIST’s own analysis and score; it now covers only priority cases</div><div class="s">NIST, April 2026</div></div>
+    <div class="fig1"><div class="n">1 in 200</div><div class="l">roughly how many 2025 CVEs were added to CISA’s known-exploited list (245 of about 48,000)</div><div class="s">SecurityWeek; NVD counts</div></div>
+    <div class="fig1"><div class="n r">31%</div><div class="l">of breaches started with an attacker using a vulnerability, now the most common way in</div><div class="s">Verizon DBIR 2026</div></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="problem">
+<div class="wrap">
+  <h2>What this means for us: we can’t fix everything, so what we fix first matters most</h2>
+  <div class="cols">
+    <div><h3>The list keeps growing</h3><p>Every new CVE in something we use lands on someone’s to-do list. Twice as many CVEs means twice the sorting, with the same people.</p></div>
+    <div><h3>Fixes are slow and partial</h3><p>Only 26% of known-exploited vulnerabilities were fully fixed, and the typical fix took 43 days, up from 32 (Verizon DBIR 2026).</p></div>
+    <div><h3>The scores we relied on are thinning out</h3><p>With NIST no longer scoring most new CVEs, “sort by severity” has less to go on, and EPSS and KEV matter more.</p></div>
+    <div><h3>Combinations are invisible</h3><p>A severity score rates one weakness alone. Three “medium” items that form a path to customer data look harmless on a list.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="tools">
+<div class="wrap">
+  <h2>The tools: four stages, from listing weaknesses to proving an attack works</h2>
+  <p>Tools fall into four stages. Each stage builds on the one before, and most teams use more than one. Select a stage to see only its tools, or use the filters.</p>
+  <div class="ladder" id="ladder" role="group" aria-label="Stages"></div>
+  <div class="filters" role="group" aria-label="Filters">
+    <button data-f="all" aria-pressed="true">All tools</button>
+    <button data-f="free" aria-pressed="false">Free or open source</button>
+    <button data-f="cloud" aria-pressed="false">Built into a cloud provider</button>
+    <span class="note" id="tcount"></span>
+  </div>
+  <div class="tools" id="toolgrid"></div>
+  <p class="note" style="margin-top:12px">Figures quoted for tools are the makers’ own claims. Prices change and are left out; ask each vendor.</p>
+</div>
+</section>
+
+<section class="band" id="stages">
+<div class="wrap">
+  <h2>How each stage works: from hundreds of findings to the few paths that matter</h2>
+  <p>Each stage takes the result of the one before and narrows it down. Select a stage to see what it does, why it matters and what it produces. The running example is the “web flaw to customer data” path from the top of this page.</p>
+  <div class="funnel" id="funnel" role="group" aria-label="Stages"></div>
+  <p class="note" style="margin-top:6px">Item counts are illustrative, for one typical application.</p>
+  <div class="flow" id="flow" aria-live="polite"></div>
+  <div class="wwo" id="wwo"></div>
+  <div class="ex" id="ex"></div>
+</div>
+</section>
+
+<section class="band" id="discuss">
+<div class="wrap">
+  <h2>Next steps: what we want, where we are, and what has to change</h2>
+  <p>Answer these together in the meeting. The way forward at the bottom updates with each answer. Example answers are selected to start with.</p>
+  <div class="dgrid">
+    <div class="dcol">
+      <h3>1. Outcomes we want</h3>
+      <p class="note">Pick any that matter. Each comes with a way to measure it.</p>
+      <div class="opts" id="outs" role="group" aria-label="Outcomes"></div>
+    </div>
+    <div class="dcol">
+      <h3>2. Our current estate</h3>
+      <p class="note">Pick the closest answer to each.</p>
+      <div id="estate"></div>
+    </div>
+  </div>
+  <div class="plan">
+    <h3 style="font-size:28px">3. The way forward this suggests</h3>
+    <div class="phases" id="phases"></div>
+    <div class="cols" style="margin-top:20px">
+      <div><h3>Changes we’d need</h3><div id="changes"></div></div>
+      <div><h3>How we’ll know it worked</h3><ul id="measures" class="ul"></ul></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="sources">
+<div class="wrap">
+  <h2>Sources</h2>
+  <ul class="src">
+    <li><a href="https://www.nist.gov/news-events/news/2026/04/nist-updates-nvd-operations-address-record-cve-growth">NIST: NVD operations updated to address record CVE growth (April 2026)</a></li>
+    <li><a href="https://www.esecurityplanet.com/vulnerabilities/news-2026-cves-100000-severity-scores-patch-priorities/">eSecurity Planet: 2026 CVEs pass 100,000 (November 2026)</a> and <a href="https://www.theregister.com/a/5309882">The Register</a></li>
+    <li><a href="https://www.stingrai.io/blog/cve-statistics-2026">Stingrai: CVE statistics 2026 (yearly counts from NVD)</a></li>
+    <li><a href="https://www.helpnetsecurity.com/2026/06/15/first-2026-cve-forecast/">FIRST raises its 2026 CVE forecast because of AI discovery (June 2026)</a> and <a href="https://www.computerweekly.com/news/366638949/CVE-volumes-may-plausibly-reach-100000-this-year">Computer Weekly on FIRST’s forecast</a></li>
+    <li><a href="https://www.securityweek.com/cisa-kev-catalog-expanded-20-in-2025-topping-1480-entries/">SecurityWeek: CISA KEV grew 20% in 2025 to 1,484 entries</a></li>
+    <li><a href="https://tenable.com/blog/key-findings-from-the-verizon-dbir-2026">Key findings from the Verizon DBIR 2026 (Tenable)</a></li>
+    <li><a href="https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2021-44228">NVD record for CVE-2021-44228</a> and <a href="https://api.first.org/data/v1/epss?cve=CVE-2021-44228">its EPSS score (FIRST)</a></li>
+    <li><a href="https://www.first.org/epss/">FIRST: about EPSS</a>, <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV catalogue</a>, <a href="https://cwe.mitre.org/">MITRE CWE</a>, <a href="https://www.cve.org/">CVE programme</a></li>
+    <li><a href="https://learn.microsoft.com/en-us/azure/defender-for-cloud/concept-attack-path">Microsoft Defender for Cloud: attack path analysis</a>; <a href="https://docs.aws.amazon.com/securityhub/latest/userguide/potential-attack-path-graph.html">AWS Security Hub: potential attack path graph</a>; <a href="https://techcrunch.com/2026/03/11/google-completes-32b-acquisition-of-wiz/">Google completes Wiz acquisition</a></li>
+    <li><a href="https://www.endorlabs.com/product/endor-labs-open-source">Endor Labs: reachability</a>; <a href="https://semgrep.dev/docs/faq/comparisons/endor-labs">Semgrep Supply Chain</a>; <a href="https://specterops.io/blog/2026/08/19/awshound-opensource-aws-opengraph-collector/">SpecterOps: BloodHound OpenGraph and AWSHound</a></li>
+    <li><a href="https://www.helpnetsecurity.com/2026/07/31/horizon3-ai-nodezero-webapp-pentesting/">Horizon3.ai NodeZero web app attack paths</a>; <a href="https://xbow.com/blog/we-ran-1060-autonomous-attacks">XBOW: 1,060 autonomous attacks</a></li>
+    <li><a href="https://github.com/jackbowden-ai/open-attack-path">open-attack-path repository</a></li>
+  </ul>
+  <p class="note">Prepared December 2026. EPSS score read on 7 December 2026.</p>
+</div>
+</section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const CHAINS=[
+ {name:'Web flaw to customer data',goal:'Customer data stolen from cloud storage',steps:[
+  {k:'Library flaw (CVE)',t:'A web library can be tricked into fetching web addresses for an attacker',sev:'Medium',needs:'Access to our website',gives:'Requests from inside our network'},
+  {k:'Setting mistake',t:'The cloud server’s internal information service answers without a password',sev:'Medium',needs:'Requests from inside our network',gives:'The server’s cloud keys'},
+  {k:'Setting mistake',t:'The server is allowed to read every file in the customer-data store',sev:'Low',needs:'The server’s cloud keys',gives:'Customer data'}]},
+ {name:'File peek to database takeover',goal:'All application data read and changed',steps:[
+  {k:'Library flaw (CVE)',t:'A file-serving library lets outsiders read files outside the public folder',sev:'Medium',needs:'Access to our website',gives:'Any file on the server'},
+  {k:'Leaked secret',t:'The database password is saved in a settings file',sev:'Low',needs:'Any file on the server',gives:'The database password'},
+  {k:'Setting mistake',t:'The database accepts connections from anywhere on the internet',sev:'Medium',needs:'The database password',gives:'Full control of the data'}]},
+ {name:'Build system to fake release',goal:'A tampered release sent to customers',steps:[
+  {k:'Library flaw (CVE)',t:'A tool used only while building the app runs code when installed',sev:'Medium',needs:'A hijacked public package',gives:'Code running in our build system'},
+  {k:'Setting mistake',t:'The build system hands its release key to every step',sev:'Low',needs:'Code running in our build system',gives:'The release key'},
+  {k:'Setting mistake',t:'Releases are not signed, so a swapped one goes unnoticed',sev:'Low',needs:'The release key',gives:'A fake release customers trust'}]}
+];
+const SEVN={Low:1,Medium:2,High:3,Critical:4};
+let ci=0,view='atk',fixed=new Set(),anim=true;
+const arrow='<svg viewBox="0 0 46 20" aria-hidden="true"><path d="M2 10H38" stroke="currentColor" stroke-width="3" fill="none"/><path d="M34 3L44 10L34 17" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+const pick=$('#pick');
+pick.innerHTML=CHAINS.map((c,i)=>`<option value="${i}">${esc(c.name)}</option>`).join('');
+function renderDemo(){
+ const c=CHAINS[ci],st=$('#stage'),v=$('#verdict');st.classList.toggle('anim',anim);anim=false;
+ $('#vScan').setAttribute('aria-pressed',view==='scan');$('#vAtk').setAttribute('aria-pressed',view==='atk');
+ if(view==='scan'){
+  const rows=c.steps.slice().sort((a,b)=>SEVN[b.sev]-SEVN[a.sev]);
+  st.innerHTML='<div class="list">'+rows.map((s,j)=>`<div class="row" style="--i:${j}"><span class="sev">${s.sev}</span><span><span class="note">${esc(s.k)}</span><br>${esc(s.t)}</span><span class="note">On the to-do list</span></div>`).join('')+'</div>';
+  v.innerHTML='A scanner shows three separate items, none worse than <b style="color:inherit">Medium</b>. Nothing here looks urgent.';
+  return;
+ }
+ const narrow=st.clientWidth<760;
+ const cols=c.steps.map(()=>'minmax(0,1fr)').join(' 70px ')+' 70px minmax(0,0.85fr)';
+ let html=`<div class="chain" style="grid-template-columns:${narrow?'1fr':cols}">`,broken=false,n=0;
+ c.steps.forEach((s,i)=>{
+  const f=fixed.has(i);
+  html+=`<div class="step${f?' fixed':''}" style="--i:${n++}"><span class="k">Step ${i+1}: ${esc(s.k)}</span><span class="sev">${s.sev} on its own</span><span class="t">${esc(s.t)}</span><span class="io">Needs <b>${esc(s.needs)}</b></span><span class="io">Gives <b>${esc(s.gives)}</b></span><button data-fix="${i}" aria-pressed="${f}">${f?'Undo fix':'Fix this one'}</button></div>`;
+  if(f)broken=true;
+  html+=`<div class="arrow${broken?' cut':''}" style="--i:${n++}">${broken?'Path broken':arrow}</div>`;
+ });
+ html+=`<div class="goal${broken?' safe':''}" style="--i:${n++}"><span style="opacity:.9;font-size:13px">${broken?'Outcome blocked':'Combined outcome'}</span><span class="t">${broken?'The attacker stops here':esc(c.goal)}</span><span>${broken?'One fix removed the whole path':'Critical, from three non-critical items'}</span></div></div>`;
+ st.innerHTML=html;
+ v.innerHTML=broken?`Fixing <b style="color:var(--ok)">one</b> item breaks the whole path. That is the one to fix first, whatever its score says.`:`Each step <b>gives</b> the attacker what the next step <b>needs</b>. Together they reach a <b>critical</b> outcome. Try “Fix this one” on any step.`;
+}
+$('#stage').addEventListener('click',e=>{const b=e.target.closest('[data-fix]');if(!b)return;const i=+b.dataset.fix;fixed.has(i)?fixed.delete(i):fixed.add(i);renderDemo()});
+$('#vScan').onclick=()=>{view='scan';anim=true;renderDemo()};
+$('#vAtk').onclick=()=>{view='atk';anim=true;renderDemo()};
+pick.onchange=()=>{ci=+pick.value;fixed.clear();anim=true;renderDemo()};
+$('#reset').onclick=()=>{fixed.clear();view='atk';anim=true;renderDemo()};
+let lastNarrow=null;
+const roDemo=new ResizeObserver(()=>{const nw=$('#stage').clientWidth<760;if(view==='atk'&&nw!==lastNarrow){lastNarrow=nw;renderDemo()}});roDemo.observe($('#stage'));
+
+const FIELDS=[
+ {id:'cve',lab:'CVE',val:'<b>CVE-2021-44228</b>',q:'What is it called?',body:'A CVE (Common Vulnerabilities and Exposures) number is a unique ID for one publicly known flaw in one product, like a case number. It lets everyone, from scanners to news reports, talk about the same problem.',who:'The CVE Programme, run by MITRE with hundreds of organisations allowed to issue numbers',tell:'Which flaw this is. Not how serious it is.'},
+ {id:'cwe',lab:'CWE',val:'<b>CWE-502</b> Deserialization of untrusted data, plus CWE-917, CWE-20 and CWE-400',q:'What kind of mistake is it?',body:'A CWE (Common Weakness Enumeration) is the type of mistake behind a flaw, from a shared catalogue of several hundred types. Here: the software trusted and acted on text sent by a stranger. Many CVEs share one CWE.',who:'MITRE',tell:'The category of mistake, and what an attacker can usually do with it. Useful for spotting how flaws could connect.'},
+ {id:'cvss',lab:'CVSS',val:'<b>10.0 Critical</b>, the highest score',q:'How bad could it be?',body:'CVSS (Common Vulnerability Scoring System) rates a flaw from 0 to 10 for how bad it would be if used: can it be reached over the internet, does the attacker need an account, what could they do. It is the “severity” most teams sort by.',who:'Defined by FIRST; scores given by the product’s maker or by NIST',tell:'Worst-case seriousness of this one flaw on its own. Not whether anyone is actually using it.'},
+ {id:'epss',lab:'EPSS',val:'<b>99.999%</b>, the top of all CVEs (7 Dec 2026)',q:'How likely is it to be used?',body:'EPSS (Exploit Prediction Scoring System) is a daily estimate of the chance that a flaw will be used in attacks in the next 30 days, from 0% to 100%. Most CVEs score well under 1%.',who:'FIRST, a global body of security response teams; free to use',tell:'Likelihood of attack, worldwide. Not how it affects our particular systems.'},
+ {id:'kev',lab:'CISA KEV',val:'<b>Yes</b>, added 10 December 2021, the day it was published',q:'Is it being used right now?',body:'CISA, the US cyber-security agency, keeps the Known Exploited Vulnerabilities list: flaws with firm evidence that attackers are using them. US government agencies must fix them by a deadline; everyone else can use it as a “fix this first” list.',who:'CISA (US Cybersecurity and Infrastructure Security Agency); free',tell:'Confirmed real-world attacks. About 1,500 entries at the end of 2025, a tiny share of all CVEs.'},
+ {id:'nvd',lab:'NVD',val:'Public record with scores, CWEs and affected versions',q:'Where is it all collected?',body:'The NVD (National Vulnerability Database) is the US government’s public library of CVEs, adding scores, weakness types and which versions are affected. Since April 2026 it only fully analyses priority CVEs, because of the surge.',who:'NIST, the US standards agency',tell:'A single place to look things up, though now with gaps for most new CVEs.'}
+];
+let fsel='cve';
+function renderCard(){
+ $('#fields').innerHTML=FIELDS.map(f=>`<button class="fld" data-fd="${f.id}" aria-pressed="${f.id===fsel}"><span class="lab">${f.lab}</span><span class="val">${f.val}</span></button>`).join('');
+ const f=FIELDS.find(x=>x.id===fsel);
+ $('#explain').innerHTML=`<div class="q">${esc(f.q)}</div><p>${esc(f.body)}</p><dl><dt>Run by</dt><dd>${esc(f.who)}</dd><dt>Tells you</dt><dd>${esc(f.tell)}</dd></dl>`;
+}
+$('#fields').addEventListener('click',e=>{const b=e.target.closest('[data-fd]');if(b){fsel=b.dataset.fd;renderCard()}});
+
+const YRS=[[2020,18322],[2021,20149],[2022,25073],[2023,28816],[2024,39953],[2025,48150],[2026,100222]];
+const mx=Math.max(...YRS.map(y=>y[1]));
+$('#chart').innerHTML=YRS.map(([y,v],i)=>`<div class="col${y===2026?' hot':''}" style="--i:${i}"><span class="v">${v>=100000?'100k+':(v/1000).toFixed(1)+'k'}</span><div class="b" style="height:${(v/mx*86).toFixed(1)}%"></div></div>`).join('');
+$('#yrs').innerHTML=YRS.map(([y])=>`<span>${y===2026?'2026*':y}</span>`).join('');
+
+const STAGES=[
+ {id:'find',nm:'Find',sub:'List the weaknesses in what we use',lv:25,how:['List what the project is built from: libraries, settings files, code','Check each against the public lists of known flaws (CVEs)','Report every match with its severity score']},
+ {id:'sort',nm:'Sort',sub:'Put the few that matter at the top',lv:50,how:['Start from the scanner’s list','Add evidence: is it being attacked (KEV), how likely (EPSS), does our code even use the faulty part','Rank by that evidence instead of severity alone']},
+ {id:'map',nm:'Map',sub:'Show how weaknesses join into paths',lv:75,how:['Gather the weaknesses plus how systems connect: network, permissions, data','Link them where one weakness gives what the next needs','Show paths that end somewhere valuable, and the single fixes that cut them']},
+ {id:'prove',nm:'Prove',sub:'Safely attack ourselves to show what works',lv:100,how:['Point an automated attacker at a running system, within agreed limits','It tries weaknesses and chains what works, like a human tester','Report only what it actually achieved, with evidence']}
+];
+const TOOLS=[
+ {n:'Trivy',who:'Aqua Security',st:'find',free:1,what:'Scans code folders, container images and cloud settings files for known flaws, unsafe settings and leaked passwords.',good:'Free, broad, and what open-attack-path is designed to read',watch:'A long flat list ranked by severity alone'},
+ {n:'Dependabot',who:'GitHub',st:'find',free:1,what:'Watches the libraries a project uses and suggests the update when a fix for a known flaw is released.',good:'Fixes arrive as ready-made changes for developers',watch:'One alert per library; no view of combined risk'},
+ {n:'OSV-Scanner',who:'Google',st:'find',free:1,what:'Checks a project’s libraries against OSV, an open database of known flaws across many programming languages.',good:'Free and open data',watch:'Same one-at-a-time list as other scanners'},
+ {n:'EPSS and KEV data',who:'FIRST and CISA',st:'sort',free:1,what:'Not a product: two free data sources we can add as columns to the scanner list we already have.',good:'Free and quick; points at what attackers actually use',watch:'General likelihood worldwide, not specific to our setup'},
+ {n:'Endor Labs',who:'Endor Labs',st:'sort',free:0,what:'Checks whether our code actually calls the faulty part of each library, and hides flaws it can’t reach.',good:'Large cut in noise (the maker claims about 92% fewer items)',watch:'Doesn’t join flaws with settings or leaked passwords'},
+ {n:'Semgrep Supply Chain',who:'Semgrep',st:'sort',free:0,what:'Traces whether the vulnerable piece of a library is used in our code, inside developers’ normal workflow.',good:'Evidence developers trust, shown where they work',watch:'Language coverage varies; no attack paths'},
+ {n:'Snyk',who:'Snyk',st:'sort',free:0,what:'Developer-focused scanner that ranks findings with a risk score combining severity, exploit data and, for some languages, whether code is reachable.',good:'Widely used, polished for developers',watch:'Still a list of single findings'},
+ {n:'Wiz',who:'Google (acquired March 2026)',st:'map',free:0,what:'Connects cloud resources, permissions, internet exposure and vulnerabilities into one picture, and highlights routes to sensitive data.',good:'Strong attack-path view across a whole cloud estate',watch:'Enterprise pricing; looks at what is running, less at code before release'},
+ {n:'Defender for Cloud',who:'Microsoft',st:'map',free:0,cloud:1,what:'Microsoft’s cloud security service includes attack path analysis: routes from the internet to critical assets, with the fix that breaks each.',good:'Built in if we are on Azure; also connects to AWS and Google Cloud',watch:'Attack paths need a paid plan; tied to Microsoft’s view'},
+ {n:'Security Hub',who:'Amazon Web Services',st:'map',free:0,cloud:1,what:'Groups related problems on one AWS resource into an “exposure” and draws a potential attack path graph.',good:'Built in if we are on AWS',watch:'AWS resources only'},
+ {n:'XM Cyber',who:'XM Cyber',st:'map',free:0,what:'Models how an attacker could move between systems, on-site and in the cloud, and finds the “choke points” many paths share.',good:'Focuses effort on the few fixes that cut most paths',watch:'Enterprise platform to deploy and run'},
+ {n:'BloodHound Community Edition',who:'SpecterOps',st:'map',free:1,what:'Maps who can access what in Windows networks and, with add-ons such as AWSHound, in AWS, and shows the shortest routes to admin rights.',good:'Free; excellent for account and permission paths',watch:'Needs a specialist; little on software libraries'},
+ {n:'open-attack-path',who:'Ours, being designed',st:'map',free:1,own:1,what:'Reads a Trivy scan of one project, adds CWE, EPSS and KEV data, links findings where one gives what the next needs, and ranks the paths.',good:'Made for code before release, explained step by step for non-specialists',watch:'No code yet; shows possible paths, not proven ones'},
+ {n:'NodeZero',who:'Horizon3.ai',st:'prove',free:0,what:'Runs automated, safe attacks on networks, cloud and, since July 2026, web applications, chaining what it finds and showing proof.',good:'Proof instead of theory; can run continuously',watch:'Needs a running environment and agreed limits'},
+ {n:'XBOW',who:'XBOW',st:'prove',free:0,what:'AI agents that test web applications like a human expert; in 2025 it topped HackerOne’s US bug-hunter leaderboard.',good:'Finds and proves complex multi-step attacks',watch:'Focused on web applications; subscription service'},
+ {n:'Pentera',who:'Pentera',st:'prove',free:0,what:'Automated security testing that safely runs real attack techniques across a network to check which defences hold.',good:'Repeatable, gives evidence for management',watch:'Needs care to run against production'}
+];
+let stSel=null,flt='all';
+$('#ladder').innerHTML=STAGES.map(s=>`<button class="rung" data-st="${s.id}" aria-pressed="false"><span class="nm">${s.nm}</span><span class="lv" aria-hidden="true"><i style="width:${s.lv}%"></i></span><span class="sub">${esc(s.sub)}</span><ol>${s.how.map(h=>`<li>${esc(h)}</li>`).join('')}</ol></button>`).join('');
+function renderTools(){
+ document.querySelectorAll('.rung').forEach(r=>r.setAttribute('aria-pressed',r.dataset.st===stSel));
+ document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===flt));
+ const list=TOOLS.filter(t=>(!stSel||t.st===stSel)&&(flt==='all'||(flt==='free'&&t.free)||(flt==='cloud'&&t.cloud)));
+ const stn=id=>STAGES.find(s=>s.id===id).nm;
+ $('#toolgrid').innerHTML=list.length?list.map(t=>`<article class="tool${t.own?' own':''}"><span class="who">${esc(t.who)}</span><h3>${esc(t.n)}</h3><div class="chips"><span class="chip st">${stn(t.st)}</span><span class="chip">${t.own?'In-house':t.free?'Free / open source':t.cloud?'Cloud provider service':'Commercial'}</span></div><p>${esc(t.what)}</p><p class="gw"><b>Good:</b> ${esc(t.good)}</p><p class="gw w"><b>Watch:</b> ${esc(t.watch)}</p></article>`).join(''):'<p class="note">No tools match both choices. Pick another stage or filter.</p>';
+ $('#tcount').textContent=`${list.length} of ${TOOLS.length} tools`+(stSel?` in ${stn(stSel)}`:'');
+}
+$('#ladder').addEventListener('click',e=>{const b=e.target.closest('[data-st]');if(b){stSel=stSel===b.dataset.st?null:b.dataset.st;renderTools()}});
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;if(flt==='all')stSel=null;renderTools()});
+
+const FLOW={
+ find:{n:240,unit:'findings',in:'Our code, its building blocks and its settings files',steps:['Make a parts list of everything the project is built from','Look up each part in the public lists of known flaws (CVEs)','Check settings files for unsafe set-ups and code for leaked passwords'],out:'A full list of findings, each with a severity score',
+  what:'Takes an inventory of the project, like an ingredients list, and checks every ingredient against the public lists of known flaws. It also reads settings files and looks for passwords left in code. It can run automatically every time code changes.',
+  why:'You can’t fix what you don’t know about. Modern software is largely assembled from open-source parts, so most known flaws arrive through code we didn’t write ourselves.',
+  outcome:'A complete list of known weaknesses with a severity score each. For one application this is often hundreds of items, and it grows every week as new CVEs are published.',
+  ex:'Our three items are somewhere in a list of about 240, marked Medium, Medium and Low. With critical items above them, nobody gets to them.'},
+ sort:{n:12,unit:'priorities',in:'The full list of findings',steps:['Mark the ones attackers are known to be using (CISA KEV)','Add how likely each is to be attacked soon (EPSS)','Check whether our code actually uses the faulty part (reachability)'],out:'A short to-do list, in order, with a reason for each',
+  what:'Adds evidence to each finding and re-orders the list by it, instead of by severity alone. Free data (EPSS and KEV) does much of this; paid tools add a check on whether our code ever touches the faulty part.',
+  why:'With CVEs doubling, nobody can fix everything. Only about 1 in 200 CVEs is known to be exploited, so evidence of real-world attacks is a better guide than a worst-case score.',
+  outcome:'A much shorter list of what to fix first, each item with a plain reason (“being attacked now”, “our code uses it”). Developers get fewer, better-justified requests.',
+  ex:'The library flaw stays on the list because our code uses it. The two setting mistakes have no CVE, so EPSS and KEV say nothing about them. Sorting alone still misses the danger.'},
+ map:{n:3,unit:'attack paths',in:'The findings, plus how our systems connect',steps:['Note what each weakness needs and what it gives an attacker','Join weaknesses where one gives what the next one needs','Keep paths that end at something valuable, and find the links they share'],out:'Attack paths in plain language, each with the fix that breaks it',
+  what:'Treats findings as stepping stones. It works out what each weakness would hand an attacker (a file, a password, a foothold) and joins them into routes that end somewhere that matters, such as customer data.',
+  why:'Attackers combine small weaknesses. Seeing the whole path shows the real risk, and often reveals one cheap fix that removes the whole route.',
+  outcome:'A short list of attack paths, ranked by how likely and how damaging they are, each explained in a sentence with the single fix that breaks it. Something a manager can read.',
+  ex:'The three items join into a path from our website to customer data. Requiring a password on the cloud server’s internal information service breaks the whole path in one change.'},
+ prove:{n:1,unit:'confirmed',in:'A running system, and agreed limits',steps:['Agree what may be tested, when, and what is off limits','An automated attacker tries the weaknesses and chains what works','It stops at the agreed point and records evidence'],out:'Confirmed attack paths with evidence, and a re-test after fixing',
+  what:'Uses an automated, controlled attacker against a running system, usually a test copy first, to try the paths for real, the way a human penetration tester would, but continuously.',
+  why:'A possible path is still a theory. Proof ends arguments about priority, and a re-test shows whether a fix actually worked.',
+  outcome:'Evidence of what an attacker could really do today, suitable for management, customers and auditors, and confirmation when the hole is closed.',
+  ex:'In the test environment, the tool fetches the server’s cloud keys through the library flaw and stops there, as agreed. After the fix, the re-test fails, as it should.'}
+};
+const ORDER=['find','sort','map','prove'];let fSt='find';
+const arr2='<svg viewBox="0 0 30 18" aria-hidden="true"><path d="M1 9H22" stroke="currentColor" stroke-width="3" fill="none"/><path d="M18 2L28 9L18 16" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
+function renderFlow(){
+ const mxn=FLOW.find.n;
+ $('#funnel').innerHTML=ORDER.map(k=>{const f=FLOW[k],h=Math.round(40+110*Math.sqrt(f.n/mxn));const nm=STAGES.find(s=>s.id===k).nm;return `<button class="fn" data-fl="${k}" aria-pressed="${k===fSt}"><span class="sn">${nm}</span><span class="bk" style="height:${h}px"><span class="bn">${f.n}</span></span><span class="bl">${f.unit}</span></button>`}).join('');
+ const f=FLOW[fSt];
+ $('#flow').innerHTML=`<div class="node io1"><span class="nk">Starts with</span><span class="nt">${esc(f.in)}</span></div>`+f.steps.map((s,i)=>`<span class="fa">${arr2}</span><div class="node"><span class="nk">Step ${i+1}</span><span class="nt">${esc(s)}</span></div>`).join('')+`<span class="fa">${arr2}</span><div class="node io2"><span class="nk">Produces</span><span class="nt">${esc(f.out)}</span></div>`;
+ $('#wwo').innerHTML=`<div><h3>What this stage does</h3><p>${esc(f.what)}</p></div><div><h3>Why it matters</h3><p>${esc(f.why)}</p></div><div><h3>The outcome</h3><p>${esc(f.outcome)}</p></div>`;
+ $('#ex').innerHTML=`<span class="tag">In our example</span><p>${esc(f.ex)}</p>`;
+}
+$('#funnel').addEventListener('click',e=>{const b=e.target.closest('[data-fl]');if(b){fSt=b.dataset.fl;renderFlow()}});
+
+const OUTS=[
+ {id:'first',n:'Fix what matters first',m:'Known-exploited (KEV) flaws in our systems fixed within an agreed number of days'},
+ {id:'noise',n:'Less noise for developers',m:'Fewer, better-explained fix requests sent to teams each month'},
+ {id:'paths',n:'See our attack paths',m:'Top attack paths reviewed each month, in plain language, with an owner each'},
+ {id:'proof',n:'Proof for customers and auditors',m:'A tested, shareable report on what an attacker could and couldn’t do'},
+ {id:'early',n:'Catch problems before release',m:'Checks run automatically on every change, before it goes live'}
+];
+const QS=[
+ {id:'run',q:'Where do our applications run?',o:[['aws','Mostly AWS'],['azure','Mostly Azure'],['gcp','Mostly Google Cloud'],['own','Our own servers'],['mix','A mix']]},
+ {id:'scan',q:'What scanning do we do today?',o:[['none','None, or ad hoc'],['free','Free scanners (Trivy, Dependabot)'],['paid','A commercial scanner']]},
+ {id:'owner',q:'Who fixes what scanners find?',o:[['none','No clear owner'],['teams','Each development team'],['central','A central security team']]},
+ {id:'test',q:'Could we test against running systems?',o:[['no','Not yet'],['testenv','In a test environment'],['yes','Yes, with agreement, including live']]}
+];
+let OSEL=new Set(['first','paths']),ANS={run:'mix',scan:'free',owner:'teams',test:'testenv'};
+try{const sv=JSON.parse(localStorage.getItem('apb-plan')||'null');if(sv){OSEL=new Set(sv.o);ANS={...ANS,...sv.a}}}catch(e){}
+function renderPlan(){
+ $('#outs').innerHTML=OUTS.map(o=>`<button class="opt" data-out="${o.id}" aria-pressed="${OSEL.has(o.id)}">${esc(o.n)}</button>`).join('');
+ $('#estate').innerHTML=QS.map(q=>`<div class="qq">${esc(q.q)}</div><div class="opts" role="group" aria-label="${esc(q.q)}">${q.o.map(([v,l])=>`<button class="opt" data-q="${q.id}" data-v="${v}" aria-pressed="${ANS[q.id]===v}">${esc(l)}</button>`).join('')}</div>`).join('');
+ const now=[],next=[],later=[],ppl=[],proc=[],tools=[];
+ if(ANS.scan==='none'){now.push('Turn on a free scanner (Trivy or Dependabot) in every project’s build');tools.push('A scanner in every project’s build')}
+ else if(ANS.scan==='free'){now.push('Add EPSS and KEV to the results our scanners already produce, and fix by those first');tools.push('A small script or report that joins EPSS and KEV to scanner output')}
+ else{now.push('Switch on the exploit-data and reachability options in our scanner, if our licence includes them');tools.push('Review what our current scanner licence already covers')}
+ if(ANS.owner==='none'){now.push('Name an owner for each application');ppl.push('An owner for each application, with time set aside for fixes')}
+ else if(ANS.owner==='teams'){ppl.push('One security contact per team to agree priorities')}
+ else{ppl.push('A clear hand-off from the security team to developers, with deadlines')}
+ proc.push('One priority rule for everyone: known-exploited first, then likely, then the rest, each with a fix deadline');
+ const mapT={aws:'Turn on AWS Security Hub exposure findings and review its attack path graph',azure:'Trial attack path analysis in Microsoft Defender for Cloud',gcp:'Trial Wiz (now part of Google) or Google’s own cloud security tools for attack paths',own:'Trial BloodHound Community Edition for account and permission paths',mix:'Shortlist a platform that covers several environments, such as Wiz or XM Cyber, and trial one'};
+ next.push(mapT[ANS.run]+' on one important service');
+ if(OSEL.has('paths')||OSEL.has('early'))next.push('Alongside: try open-attack-path on one code repository as a low-cost experiment, once it is built');
+ proc.push('A monthly review of the top attack paths, with a named owner for each fix');
+ if(ANS.run!=='own')tools.push('A cloud attack-path view for the Map stage');
+ if(ANS.test==='no'){later.push('Agree rules for safe testing, then set up a test environment that mirrors live');proc.push('Written rules for when and how automated attack testing may run')}
+ else{const t=ANS.test==='yes'?'Run an automated tester (NodeZero, XBOW or Pentera) on a schedule, and re-test after major fixes':'Trial an automated tester (NodeZero, XBOW or Pentera) in the test environment';(OSEL.has('proof')?next:later).push(t);tools.push('An automated testing service for the Prove stage');ppl.push('Operations on board with test windows and limits')}
+ if(OSEL.has('early'))now.push('Make the scan a required check before changes go live');
+ if(OSEL.has('noise')&&ANS.scan!=='none')next.push('Measure how many items reach developers today, so a reachability tool can be judged against it');
+ const ph=(w,s,l)=>`<div class="ph"><div class="when">${w}</div><div class="stg">${s}</div><ul class="ul">${l.map(x=>`<li>${esc(x)}</li>`).join('')||'<li>Nothing extra</li>'}</ul></div>`;
+ $('#phases').innerHTML=ph('Now, within a month','Find and sort',now)+ph('Next quarter','Map our attack paths',next)+ph('Later','Prove what works',later);
+ $('#changes').innerHTML=[['People',ppl],['Process',proc],['Tools',tools]].map(([h,l])=>`<div class="chg"><b>${h}</b><ul class="ul">${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+ const ms=OUTS.filter(o=>OSEL.has(o.id));
+ $('#measures').innerHTML=ms.length?ms.map(o=>`<li><b>${esc(o.n)}:</b> ${esc(o.m)}</li>`).join(''):'<li>Pick at least one outcome above to set a measure.</li>';
+ try{localStorage.setItem('apb-plan',JSON.stringify({o:[...OSEL],a:ANS}))}catch(e){}
+}
+$('#outs').addEventListener('click',e=>{const b=e.target.closest('[data-out]');if(!b)return;const id=b.dataset.out;OSEL.has(id)?OSEL.delete(id):OSEL.add(id);renderPlan()});
+$('#estate').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;ANS[b.dataset.q]=b.dataset.v;renderPlan()});
+
+const secs=[...document.querySelectorAll('main>section')];let si=0;
+function showSec(){secs.forEach((s,i)=>s.classList.toggle('on',i===si));$('#pcount').textContent=`${si+1} / ${secs.length}`;window.scrollTo(0,0);if(si===0){anim=true;lastNarrow=null;renderDemo()}}
+$('#present').onclick=()=>{const on=!document.body.classList.contains('present');document.body.classList.toggle('present',on);$('#present').setAttribute('aria-pressed',on);$('#present').textContent=on?'Exit':'Present';if(on){si=0;showSec();try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}else{try{document.fullscreenElement&&document.exitFullscreen().catch(()=>{})}catch(e){}}};
+$('#prev').onclick=()=>{si=Math.max(0,si-1);showSec()};
+$('#next').onclick=()=>{si=Math.min(secs.length-1,si+1);showSec()};
+document.addEventListener('keydown',e=>{if(!document.body.classList.contains('present')||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight'||e.key==='PageDown')$('#next').click();else if(e.key==='ArrowLeft'||e.key==='PageUp')$('#prev').click();else if(e.key==='Escape')$('#present').click()});
+
+renderDemo();renderCard();renderTools();renderFlow();renderPlan();
+}
+</script>
+</body>
+</html>
