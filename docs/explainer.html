@@ -207,17 +207,17 @@ svg .io text { font-size: 11px; fill: var(--muted); }
 }
 .formula .c { color: var(--muted); font-size: 0.8em; font-family: var(--font); }
 
-/* Detailed PNG diagrams */
+/* Planning diagrams: cards that open the interactive viewer */
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0.75rem; }
 .thumb {
-  font: inherit; text-align: left; cursor: pointer; padding: 0; overflow: hidden; display: flex; flex-direction: column;
+  font: inherit; text-align: left; cursor: pointer; padding: 0; overflow: hidden; display: flex; flex-direction: column; text-decoration: none;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: var(--fg); touch-action: manipulation;
   transition: transform 160ms var(--ease-out), border-color 150ms ease;
 }
 .thumb:active { transform: scale(0.97); }
 @media (hover: hover) and (pointer: fine) { .thumb:hover { border-color: var(--muted); } }
-.thumb .img { background: #ffffff; height: 150px; overflow: hidden; border-bottom: 1px solid var(--line); }
-.thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.thumb .img { height: 110px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--line);
+  background: #0d1117 radial-gradient(circle, #1b222b 1px, transparent 1.2px) 0 0 / 18px 18px; color: #4f8ff7; font: 600 2.25rem var(--mono); }
 .thumb .cap { padding: 0.7rem 0.9rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .thumb .cap strong { font-size: 0.9375rem; }
 .thumb .cap span { font-size: 0.8125rem; color: var(--muted); }
@@ -241,31 +241,9 @@ svg .io text { font-size: 11px; fill: var(--muted); }
 
 footer { max-width: var(--wide); margin: 4rem auto 0; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: 0.875rem; color: var(--muted); }
 
-/* Diagram viewer: modal pattern from emilkowalski/skills (scale 0.96, 250ms ease-out) */
-dialog {
-  border: 0; padding: 0; border-radius: 18px; background: var(--figure-bg); box-shadow: var(--shadow);
-  width: min(1200px, 100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto;
-  opacity: 1; transform: scale(1);
-  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out), overlay 250ms allow-discrete, display 250ms allow-discrete;
-}
-dialog:not([open]) { opacity: 0; transform: scale(0.96); }
-@starting-style { dialog[open] { opacity: 0; transform: scale(0.96); } }
-dialog::backdrop { background: rgba(10, 12, 16, 0.55); opacity: 1; transition: opacity 250ms var(--ease-out), overlay 250ms allow-discrete, display 250ms allow-discrete; }
-dialog:not([open])::backdrop { opacity: 0; }
-@starting-style { dialog[open]::backdrop { opacity: 0; } }
-dialog img { display: block; width: 100%; height: auto; }
-.close {
-  position: sticky; top: 12px; float: right; margin: 12px 12px -48px 0; z-index: 1; font: inherit; font-size: 0.8125rem; font-weight: 600;
-  padding: 0.45rem 0.8rem; border-radius: 999px; border: 1px solid #e4e7ec; background: rgba(255, 255, 255, 0.9); color: #15181e;
-  cursor: pointer; touch-action: manipulation; transition: transform 160ms var(--ease-out);
-}
-.close:active { transform: scale(0.97); }
-
 @media (prefers-reduced-motion: reduce) {
-  dialog, dialog:not([open]) { transform: none; transition: opacity 200ms ease, overlay 200ms allow-discrete, display 200ms allow-discrete; }
-  @starting-style { dialog[open] { transform: none; } }
-  .btn, .thumb, .close, .dots button { transition: none; }
-  .btn:active, .thumb:active, .close:active, .dots button:active { transform: none; }
+  .btn, .thumb, .dots button { transition: none; }
+  .btn:active, .thumb:active, .dots button:active { transform: none; }
 }
 </style>
 
@@ -535,15 +513,15 @@ dialog img { display: block; width: 100%; height: auto; }
     <span class="eyebrow">Detailed diagrams</span>
     <div class="prose">
       <h2>The planning diagrams</h2>
-      <p>These are the working diagrams from the planning docs, with every decision ID and open question marked. Open one to see it full size.</p>
+      <p>These are the working diagrams from the planning docs, with every decision ID and open question marked. Each opens in the interactive viewer: pan and zoom, and click a box or a decision ID for its detail. Open this page from a downloaded or cloned copy of the repository; GitHub shows the viewer as source code.</p>
     </div>
     <div class="gallery">
-      <button class="thumb" type="button" data-src="planning/diagrams/01-end-to-end.png" data-alt="End-to-end workflow diagram"><span class="img"><img src="planning/diagrams/01-end-to-end.png" alt="" loading="lazy" width="1176" height="222"></span><span class="cap"><strong>End-to-end workflow</strong><span>Your steps before and after the tool</span></span></button>
-      <button class="thumb" type="button" data-src="planning/diagrams/02-internal-pipeline.png" data-alt="Internal pipeline diagram"><span class="img"><img src="planning/diagrams/02-internal-pipeline.png" alt="" loading="lazy" width="1176" height="1229"></span><span class="cap"><strong>Internal pipeline</strong><span>Stages, data and external sources</span></span></button>
-      <button class="thumb" type="button" data-src="planning/diagrams/03-chain-data-model.png" data-alt="Chain data model diagram"><span class="img"><img src="planning/diagrams/03-chain-data-model.png" alt="" loading="lazy" width="1176" height="1643"></span><span class="cap"><strong>Chain data model</strong><span>Findings, CWEs, capabilities, links, chains</span></span></button>
-      <button class="thumb" type="button" data-src="planning/diagrams/04-step-decision-tree.png" data-alt="Step decision tree diagram"><span class="img"><img src="planning/diagrams/04-step-decision-tree.png" alt="" loading="lazy" width="1176" height="3252"></span><span class="cap"><strong>Step decision tree</strong><span>How one finding becomes a chain step</span></span></button>
-      <button class="thumb" type="button" data-src="planning/diagrams/05-attacker-model.png" data-alt="Attacker model diagram"><span class="img"><img src="planning/diagrams/05-attacker-model.png" alt="" loading="lazy" width="1176" height="2904"></span><span class="cap"><strong>Attacker model</strong><span>Starting positions, goals and how chains are judged</span></span></button>
-      <button class="thumb" type="button" data-src="planning/diagrams/06-capability-translation.png" data-alt="Capability translation diagram"><span class="img"><img src="planning/diagrams/06-capability-translation.png" alt="" loading="lazy" width="1176" height="846"></span><span class="cap"><strong>Capability translation</strong><span>How CVSS, CWE and the curated table become capabilities</span></span></button>
+      <a class="thumb" href="planning/diagrams/viewer.html#01"><span class="img">01</span><span class="cap"><strong>End-to-end workflow</strong><span>Your steps before and after the tool</span></span></a>
+      <a class="thumb" href="planning/diagrams/viewer.html#02"><span class="img">02</span><span class="cap"><strong>Internal pipeline</strong><span>Stages, data and external sources</span></span></a>
+      <a class="thumb" href="planning/diagrams/viewer.html#03"><span class="img">03</span><span class="cap"><strong>Chain data model</strong><span>Findings, CWEs, capabilities, links, chains</span></span></a>
+      <a class="thumb" href="planning/diagrams/viewer.html#04"><span class="img">04</span><span class="cap"><strong>Step decision tree</strong><span>How one finding becomes a chain step</span></span></a>
+      <a class="thumb" href="planning/diagrams/viewer.html#05"><span class="img">05</span><span class="cap"><strong>Attacker model</strong><span>Starting positions, goals and how chains are judged</span></span></a>
+      <a class="thumb" href="planning/diagrams/viewer.html#06"><span class="img">06</span><span class="cap"><strong>Capability translation</strong><span>How CVSS, CWE and the curated table become capabilities</span></span></a>
     </div>
   </section>
 
@@ -606,11 +584,6 @@ dialog img { display: block; width: 100%; height: auto; }
 <footer>
   Source of truth: <code>docs/planning/decisions.md</code>, <code>docs/planning/open-questions.md</code> and <code>docs/planning/diagrams/</code> in the open-attack-path repository. Updated 8 December 2026.
 </footer>
-
-<dialog id="viewer" aria-label="Diagram">
-  <button class="close" type="button" id="viewer-close">Close</button>
-  <img id="viewer-img" alt="">
-</dialog>
 
 <script>
 (() => {
@@ -772,14 +745,5 @@ dialog img { display: block; width: 100%; height: auto; }
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selected = el.id; showStage(el.id, true); } });
   });
   showStage('S1', false);
-
-  /* ---------- PNG viewer ---------- */
-  const viewer = document.getElementById('viewer');
-  const viewerImg = document.getElementById('viewer-img');
-  document.querySelectorAll('.thumb').forEach(btn => {
-    btn.addEventListener('click', () => { viewerImg.src = btn.dataset.src; viewerImg.alt = btn.dataset.alt; viewer.showModal(); });
-  });
-  document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
-  viewer.addEventListener('click', e => { if (e.target === viewer) viewer.close(); });
 })();
 </script>

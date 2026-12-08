@@ -293,6 +293,7 @@ const DATA = /*__DATA__*/null;
     let h = `<span class="status ${e.kind === "D" ? "decided" : "open"}">${e.kind === "D" ? "Decision" : "Open " + esc(e.type || "question")}</span>`;
     h += `<h2>${esc(id)}: ${inline(e.title)}</h2>`;
     if (e.supersededBy.length) h += `<div class="banner warn">Superseded by ${e.supersededBy.map(chip).join(", ")}</div>`;
+    if (e.supersededInPart.length) h += `<div class="banner warn">Superseded in part by ${e.supersededInPart.map(chip).join(", ")}</div>`;
     for (const [k, val, sub] of e.fields) {
       h += `<div class="field"><b>${esc(k)}</b>${inline(val)}`;
       if (sub.length) h += `<ul>${sub.map((s) => `<li>${inline(s)}</li>`).join("")}</ul>`;
