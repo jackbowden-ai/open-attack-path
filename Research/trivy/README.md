@@ -37,6 +37,8 @@ cosign verify aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a
 docker build -t oap-trivy Research/trivy
 ```
 
+Build before the first scan. Without the image, `docker run ... oap-trivy` looks for `oap-trivy` on Docker Hub and fails with `pull access denied`.
+
 ## Scan a repository on this machine
 
 Mount the repo read-only at `/src`, and an output folder at `/out`. The named volume `oap-trivy-cache` keeps Trivy's vulnerability database between runs, so it isn't downloaded every time.
@@ -75,6 +77,7 @@ Or run `/trivy-inspect Research/trivy/reports/report.json` in Claude Code.
 
 ## Notes
 
+- [`run-log-2026-12-08.txt`](run-log-2026-12-08.txt) records the first build and the Juice Shop scan step by step: commands, timings and what the report contained. That report was the data for decisions D-047 to D-060.
 - `reports/` is git-ignored. Reports can contain masked secret matches and lines of code from the scanned repo, so commit one only on purpose, after review (D-013).
 - To move to a newer Trivy, change both the tag and the digest in the `Dockerfile`, verify the new image as above, and record the version used against any report kept for planning (Q-005).
 - The image runs as root, the base image's default. That's fine for a throwaway scanner, and it avoids permission problems writing to the mounted output folder on Windows.

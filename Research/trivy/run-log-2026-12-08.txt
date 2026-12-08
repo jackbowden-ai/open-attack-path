@@ -1,0 +1,117 @@
+Trivy runner: run log
+=====================
+Date:      2026-12-08 (times below are UTC)
+Run by:    Claude Code, on request ("run the command for me, and write exactly
+           what you did in a text file")
+Machine:   Windows 10, Windows PowerShell 5.1.19041.6456,
+           Docker 29.10.1 (Docker Desktop, "desktop-linux" builder, Linux engine)
+Folder:    every command ran from the repository root, C:\projects\open-attack-path
+
+
+0. Checks before running anything
+---------------------------------
+- Checked README.md for spaces or tabs after the line-continuation backticks
+  (a common cause of broken multi-line PowerShell commands). None found.
+- `docker images oap-trivy` returned nothing: the image had never been built.
+- `docker volume ls` returned nothing: the oap-trivy-cache volume did not exist.
+- `docker info` reported the engine running (29.10.1, linux).
+- Research\trivy\reports already existed.
+
+Most likely cause of the earlier failure: the scan command was run before the
+image was built. Docker then looks for an image called "oap-trivy" on Docker
+Hub, which does not exist, so it fails with "Unable to find image
+'oap-trivy:latest' locally ... pull access denied". The README commands
+themselves turned out to be correct (steps 1 and 2 used them unchanged).
+
+NOT DONE: the README's "Verify the image" step (cosign signature check) was
+skipped. The base image was still pinned by digest, so the bytes pulled are the
+ones the Dockerfile names, but its signature was not checked in this run.
+
+
+1. Build the image (README, "Build")
+------------------------------------
+Command, exactly as run:
+
+    docker build -t oap-trivy Research/trivy
+
+Started:  2026-12-08T19:27:46Z
+Finished: 2026-12-08T19:28:10Z  (about 24 s)
+Exit code: 0
+
+What happened:
+- Pulled the base image aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  (4 layers, the largest 53.3 MB).
+- Ran the Dockerfile's only build step, WORKDIR /work.
+- Tagged the result docker.io/library/oap-trivy:latest
+  (image ID dfa8daadabc9, manifest list sha256:dfa8daadabc995ee788139c7a571b55610e25d3d67a01d12f6612649fecddaba).
+
+
+2. Scan a remote repository (README, "Scan a remote repository", lines 59-63)
+----------------------------------------------------------------------------
+Command, exactly as run (PowerShell, multi-line with backticks):
+
+    docker run --rm `
+      -v "${PWD}\Research\trivy\reports:/out" `
+      -v oap-trivy-cache:/cache `
+      -e TRIVY_OUTPUT=/out/juice-shop.json `
+      oap-trivy repo https://github.com/juice-shop/juice-shop
+
+Started:  2026-12-08T19:28:15Z
+Finished: 2026-12-08T19:30:30Z  (about 2 min 15 s)
+Exit code: 0
+
+What happened, in order (from Trivy's log):
+- 19:28:15  "Need to update DB": the cache volume was new and empty, so Docker
+            created oap-trivy-cache and Trivy downloaded its vulnerability
+            database (145.46 MiB, from mirror.gcr.io/aquasec/trivy-db:2) into it.
+- 19:29:08  Vulnerability and misconfiguration scanning enabled. Downloaded the
+            misconfiguration checks bundle (also into the cache volume).
+- 19:29:09  Secret scanning enabled. Trivy prints a tip about slow secret
+            scans; this is informational only.
+- 19:29-19:30  Cloned https://github.com/juice-shop/juice-shop inside the
+            container (23,295 git objects). The default branch was scanned; no
+            --branch/--tag/--commit was given.
+- 19:30:29  npm notices: "Run npm install to collect the license information".
+            Informational; licences are not part of this scan.
+- 19:30:29  Terraform scanner looked at 3 root modules: data/static/codefixes,
+            infrastructure/terraform, terraform.
+- 19:30:30  Found 2 language-specific files and 13 config files, ran npm
+            vulnerability detection, wrote the report.
+
+Side effects on this machine:
+- New Docker volume: oap-trivy-cache (holds the vulnerability DB and checks
+  bundle; later runs reuse it instead of downloading again).
+- New file: Research\trivy\reports\juice-shop.json (2,274,301 bytes).
+  reports/ is git-ignored, so this file is not committed.
+- The container was removed when it finished (--rm).
+
+
+3. Check the report
+-------------------
+Command, exactly as run (from Git Bash):
+
+    python -I .claude/skills/trivy-inspect/inspect_trivy.py Research/trivy/reports/juice-shop.json
+
+Summary of its output:
+- SchemaVersion 2, Trivy 0.77.0, ArtifactType repository,
+  CreatedAt 2026-12-08T19:30:30Z
+- Results: 13 config, 5 secret, 2 lang-pkgs
+- Vulnerabilities: 189 (148 unique IDs). CRITICAL 12, HIGH 95, MEDIUM 70, LOW 12.
+  178/189 have CWE IDs; 183/189 have a CVSS v3/v4 vector; 185/189 have a
+  FixedVersion. ID prefixes: CVE 181, NSWG 4, GHSA 4.
+- Packages listed: 1879 (159 direct, 1720 indirect); 955 with DependsOn;
+  776 marked Dev=true.
+- Misconfigurations: 89 FAIL (82 Terraform, 7 Dockerfile).
+  CRITICAL 20, HIGH 22, MEDIUM 7, LOW 40.
+- Secrets: 5 (values not shown): 2 JWTs in frontend test specs, 3 private keys
+  (infrastructure/terraform/networking.tf, terraform/networking.tf,
+  lib/insecurity.ts). Juice Shop is deliberately vulnerable, so these are
+  expected.
+- "Checks against planning decisions": no mismatches reported.
+
+
+Result
+------
+Both README commands work as written in Windows PowerShell, run from the
+repository root, once the image has been built. Build first (step 1), then scan
+(step 2).
