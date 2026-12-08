@@ -21,8 +21,8 @@ The goal is to surface every decision that would change the design, and get the 
 6. **Record.**
    - Each answer → a new entry in `docs/planning/decisions.md` using the format in that file.
    - Each unanswered question, "not sure yet", or assumption → `docs/planning/open-questions.md`, noting what it blocks.
-7. **Play it back.** Summarise the decisions from this session in a few bullets and ask the user to confirm or correct them.
-8. **Draw.** Once the user has confirmed, run `/draw-workflow` for the area just covered, so the diagrams in `docs/planning/diagrams/` reflect the new decisions.
+7. **Play it back.** Summarise the decisions from this session in a few bullets and ask the user to confirm or correct them. This confirmation is the only approval: it covers the diagrams and the pull request too.
+8. **Draw and raise one pull request, without asking again.** As soon as the user confirms, run `/draw-workflow` for everything the new decisions touch. Its pull request carries the interview's records (`decisions.md`, `open-questions.md`, reference updates) and the diagram changes together. Don't ask whether to draw, which diagrams to change or convert, or whether to split the work into separate pull requests. List what was drawn in the pull request and the final report instead. (User's instruction, 2026-12-08: "always run the draw workflow after approval".) The only reason to stop is a Git blocker: see `/draw-workflow` step 7.
 
 ## Rules
 

@@ -513,3 +513,116 @@ Entry format:
 - Reason: User chose the recommended option. Making them chain steps would pair every public load balancer with every remote CVE as a two-step chain.
 - Consequences: The curated table marks which checks are exposure evidence. Ignored paths (D-059) apply first. Precedence otherwise stays as in D-037: the override beats inference.
 - Supersedes: D-036 (in part: exposure is inferred from runtime dependencies and from exposure misconfigurations, not from runtime dependencies only)
+
+## D-061: open-attack-path is static analysis only
+- Date: 2026-12-08
+- Area: Scope and safety
+- Question: Is open-attack-path static-only, or will it ever validate chains against running systems (Q-009)?
+- Decision: Static only. The tool reasons over the Trivy report (and the enrichment data) and never contacts or tests a running system.
+- Reason: User chose the recommended option: every decision so far assumes it (D-001, D-017), and it needs no safety rules for live testing.
+- Consequences: Resolves Q-009. The README can describe the tool as static analysis. Confidence stays a matter of evidence and link confidence (D-022), with no "validated" level. No authorisation workflow for live targets is needed.
+
+## D-062: Legacy reports are refused; untested Trivy versions are analysed with a warning
+- Date: 2026-12-08
+- Area: Inputs and detection
+- Question: What does the tool do with a report it wasn't tested against (Q-005)?
+- Decision: A report without `"SchemaVersion": 2` is refused with a clear message (D-046). A SchemaVersion 2 report made by a Trivy version outside the tested range (D-063), or one that doesn't record its Trivy version (before v0.69), is analysed, and the report warns that the version is untested. The Trivy version is shown in the report.
+- Reason: User chose the recommended option: refusing legacy input matches D-046, and warning instead of refusing keeps newer Trivy releases usable.
+- Consequences: Resolves Q-005 together with D-063. Field changes that arrive without a SchemaVersion bump surface as a warning rather than a refusal, so fixtures must be re-checked when the tested range moves.
+
+## D-063: The tested Trivy baseline is 0.77.0, raised deliberately
+- Date: 2026-12-08
+- Area: Inputs and detection
+- Question: Which Trivy version is the parser and its test fixtures tested against (Q-005)?
+- Decision: Trivy 0.77.0. Newer versions are added to the tested range only after the fixtures are re-checked with them.
+- Reason: User chose the recommended option: it is the version that produced the juice-shop report behind D-047 to D-060.
+- Consequences: Resolves Q-005 with D-062. Test fixtures come from Trivy 0.77.0 (the juice-shop report is the first). Moving the baseline is a deliberate step with its own fixture check.
+
+## D-064: Suspected wrong Trivy flags give a warning, not a refusal
+- Date: 2026-12-08
+- Area: Inputs and detection
+- Question: How does the tool handle a report that seems to have been made without the required flags (Q-006)?
+- Decision: The run continues. The report's data-completeness section (D-011) says what seems to be missing, for example no misconfiguration results ("was `--scanners misconfig` used?") or no dev packages in an ecosystem where Trivy marks them, and shows the required command: `trivy fs --scanners vuln,secret,misconfig --include-dev-deps --format json -o report.json <repo>`.
+- Reason: User chose the recommended option. The JSON doesn't record the flags, and a correct report can legitimately have no IaC or no dev dependencies, so refusing would block valid input.
+- Consequences: Resolves Q-006. The dev-package check only applies to ecosystems where Trivy can mark dev dependencies (npm, yarn, pnpm, gradle, Poetry, Composer). Elsewhere D-028's "assume runtime" applies and nothing is warned. The exact signals are defined when the parser is built.
+
+## D-065: MITRE CWE data comes from the full catalogue, downloaded every run
+- Date: 2026-12-08
+- Area: Inputs and detection / Operation
+- Question: How is MITRE CWE data (consequences, relationships, abstraction, mapping guidance) obtained (Q-014)?
+- Decision: Download MITRE's catalogue (`cwec_latest.xml.zip`) once at the start of every run, alongside the live NVD, EPSS and KEV queries. No local cache.
+- Reason: User chose the recommended option: one request, always current like D-010, and the whole hierarchy is available for the child-CWE rule (D-070). Source facts from the vuln-data reference (CWE REST API and bulk download, checked 2026-11-25).
+- Consequences: Resolves Q-014. Every run needs to reach cwe.mitre.org. Extends D-010 to CWE data. Failures are handled by D-066.
+
+## D-066: A failed CWE download doesn't stop the run
+- Date: 2026-12-08
+- Area: Operation
+- Question: What happens when the CWE catalogue can't be downloaded?
+- Decision: The run continues as D-011 says for other sources. "Gives" comes from the CVSS impact alone at lower link confidence (as D-052 does for vague CWEs), and the report states that CWE data was missing and that the client-side and authentication rules (D-053, D-055) couldn't be applied.
+- Reason: User chose the recommended option: one MITRE outage shouldn't block every run.
+- Consequences: Without CWE data no step can give code execution (D-052), and CWE relationship evidence (D-016) is missing, so the report must flag the affected chains.
+
+## D-067: The upstream position is available only when the report contains a malicious-package finding
+- Date: 2026-12-08
+- Area: Attacker model
+- Question: When does the upstream-package position count as available (Q-017)?
+- Decision: Only when the report contains a malicious-package finding; that finding is also the one the chain starts from. The exposure override (D-037) can still switch it on or off, as for every position.
+- Reason: User chose the recommended option: it ties the position to evidence, as D-017 requires.
+- Consequences: Resolves Q-017. Whether Trivy reports malicious packages at all is still unconfirmed (Q-016). If it doesn't, upstream starts only come from the override, and D-044 is revisited.
+
+## D-068: Runtime and build-time chains share one ranked list, each tagged
+- Date: 2026-12-08
+- Area: Report
+- Question: How are build-time chains presented in the report (Q-013)?
+- Decision: One ranked list containing both kinds, each chain tagged runtime or build-time.
+- Reason: User chose the recommended option: they share one impact scale (D-042), and the most serious chains should come first whatever their kind (D-015).
+- Consequences: Resolves Q-013. The D-033 rule still applies across the whole list (chains whose start isn't available sort below all others), so the layout must make that boundary visible. The rest of the report's format and layout is still to be discussed.
+
+## D-069: Privilege escalation needs high integrity impact to be confirmed
+- Date: 2026-12-08
+- Area: Chain model
+- Question: Which CVSS impact confirms the CWE consequence "Gain Privileges or Assume Identity" (Q-019)?
+- Decision: Integrity impact High, the same bar as code execution in D-051.
+- Reason: User chose the recommended option: taking on another identity means acting with its rights, which CVSS records as high integrity impact.
+- Consequences: Resolves Q-019 and completes D-051's provisional mapping. Like the other thresholds, it may change when checked against test targets.
+
+## D-070: Authentication and client-side CWE lists: seeds plus their descendants
+- Date: 2026-12-08
+- Area: Chain model
+- Question: Which CWEs count as authentication-related (D-055) and which as client-side (D-053), and do child CWEs count (Q-020)?
+- Decision: Each list holds seed CWEs, and every descendant of a seed in MITRE's research view (1000) counts too.
+  - Authentication: CWE-287, 290, 295, 347, 285, 863, 306 (missing authentication for a critical function), 639 (authorisation bypass through a user-controlled key), 384 (session fixation).
+  - Client-side: CWE-79, 80, 352, 601 (open redirect), 1021 (clickjacking), 942 (permissive cross-domain policy).
+- Reason: User chose seeds plus children (recommended), then added CWE-306, 639 and 384 to the authentication list and CWE-601, 1021 and 942 to the client-side list. CWE-798 (hard-coded credentials) was offered and not added.
+- Consequences: Resolves Q-020. The hierarchy comes from the CWE catalogue (D-065). Client-side CWEs give the browser-session capability (D-053), including open redirect, clickjacking and permissive CORS. The lists live in the repo next to the curated table and stay provisional until Q-010.
+
+## D-071: Secret categories map to credential types; unknown categories give a service token at lower confidence
+- Date: 2026-12-08
+- Area: Chain model
+- Question: Which credential type does each Trivy secret category give, and what does an unlisted category give (Q-021)?
+- Decision: Initial mapping of Trivy's built-in categories:
+  - Cloud credential: AWS, Google, Azure, Alibaba.
+  - Signing or private key: AsymmetricPrivateKey, Age, Symfony.
+  - Code or package publishing token (D-072): GitHub, GitLab, Bitbucket, Npm, PyPI, RubyGems, Clojars, Docker, Maven, Private Packagist, HashiCorp, Pulumi.
+  - Service password or token: every other built-in category, including JWT.
+  A category not in the table gives a service password or token, labelled lower confidence.
+- Reason: User chose the recommended options. Trivy's `JWT` category matches a token, not the key that signs tokens, so it is a service token. (D-057's example of a JWT signing key would come from AsymmetricPrivateKey or Symfony.) Categories from Trivy's `pkg/fanal/secret/builtin-rules.go` on main (65 categories), read 2026-12-08.
+- Consequences: Resolves Q-021. Provisional until checked against the user's own project (Q-010). Custom Trivy secret rules with new categories fall to the default.
+
+## D-072: A fourth credential type: code or package publishing token
+- Date: 2026-12-08
+- Area: Chain model
+- Question: How are package-registry and code-hosting tokens typed, given they can publish code?
+- Decision: As a new credential type, "code or package publishing token", alongside the three in D-057. It is also a stepping-stone capability in the provisional list.
+- Reason: User chose the recommended option: build-time steps towards tampering with the built artifact (D-038, D-042) can require it specifically, instead of treating an npm publish token like a chat-service token.
+- Consequences: Gaining it counts as credential theft (D-030), as any credential type does. Build-time chains can now end in or pass through publishing access.
+- Supersedes: D-057 (in part: four credential types, not three); D-050 (in part: adds the publishing-token stepping stone)
+
+## D-073: The juice-shop report is the reference project; the capability model is no longer provisional
+- Date: 2026-12-08
+- Area: Chain model / Attacker model
+- Question: Q-010 asked whether the provisional capability list holds up on one of the user's own projects. The user asked to use the juice-shop report for it; since the list was drafted from that report, a re-check against it would be circular. What does using juice-shop mean?
+- Decision: The juice-shop report (`Research/trivy/reports/juice-shop.json`, Trivy 0.77.0) is the reference project in place of "one of the user's own projects". The capability list, translation rules, CWE lists and secret mapping (D-050 to D-055, D-069 to D-072) are no longer provisional. The exposure inference rules and the app-type → positions table (D-043, D-037) are drafted from the same report (Q-022).
+- Reason: User: "for q-010 please use the trivy report from the juice shop", then chose "Juice-shop is the reference" over keeping the list provisional or adding a second report.
+- Consequences: Resolves Q-010. The model is fitted to one deliberately vulnerable Node.js app, so ecosystems and finding types juice-shop lacks (e.g. Python or Go dependencies, other IaC providers) are untested; later changes to the model are made as new decisions, as for any other. D-006 is unchanged: the tool still targets the user's own projects. Scoring values (Q-011) no longer wait on Q-010, only on test targets.
+- Supersedes: D-023 (in part: drafted from juice-shop, not the user's project); D-043 (in part: exposure rules drafted from juice-shop); D-050 (in part: no longer provisional)
