@@ -385,3 +385,131 @@ Entry format:
 - Decision: Only reports with `"SchemaVersion": 2`, the format Trivy has written since v0.20.0 and still writes today. The legacy format (a top-level list of results, Trivy v0.19 and earlier) is not supported.
 - Reason: User: "I believe we should support only schemaVersion 2." No current Trivy can produce the legacy format, and it lacks fields the engine relies on (`CweIDs`, `CVSS`, `Class`, `Packages`, `Dev`).
 - Consequences: Narrows Q-005: still open are which Trivy versions within SchemaVersion 2 are tested, and what the tool does with a legacy or untested report (ties to input validation, Q-006). The legacy demo report in `.claude/Trivy/` can still be used for planning (its CVE IDs, looked up via NVD), but not as an input fixture.
+
+## D-047: The misconfiguration table is keyed by check ID in its current form
+- Date: 2026-12-08
+- Area: Chain model / Inputs and detection
+- Question: What identifier keys the curated misconfiguration table (Q-018)?
+- Decision: The check `ID` in the form current Trivy writes it (`DS-0001`, `AWS-0124`). Older forms are normalised to it: `DS002` → `DS-0002`, `AVD-DS-0002` → `DS-0002`.
+- Reason: User chose the recommended option. Seen in the juice-shop report (Trivy 0.77.0): `ID: "DS-0001"`, `Namespace: "builtin.dockerfile.DS001"`, no `AVDID` field. The current form matches Trivy's documentation URLs (`avd.aquasec.com/misconfig/aws-0017`), so table entries are easy to look up.
+- Consequences: Resolves Q-018. One normalisation rule to maintain. A check whose ID matches no entry, in any form, gets the generic fallback (D-049).
+
+## D-048: The secret table is keyed by secret Category
+- Date: 2026-12-08
+- Area: Chain model
+- Question: Trivy gives secrets both a `RuleID` (e.g. `private-key`) and a `Category` (e.g. `AsymmetricPrivateKey`). Which keys the curated table (D-021)?
+- Decision: `Category`.
+- Reason: User chose the recommended option: it matches D-021's wording, and what matters for a secret is what the credential unlocks, which the category says.
+- Consequences: Fewer table entries than one per rule. Each category maps to a credential type (D-057).
+
+## D-049: The misconfiguration fallback is chosen by provider and service
+- Date: 2026-12-08
+- Area: Chain model
+- Question: When a misconfiguration has no curated entry, D-021 applies a generic rule "for the finding's category". What is the category?
+- Decision: The provider and service (e.g. `aws/ec2`, `aws/elb`, `dockerfile`), taken from the finding's `CauseMetadata` or `Namespace`.
+- Reason: User chose the recommended option: narrow enough to say something useful (a network rule versus encryption at rest) without one entry per check.
+- Consequences: The curated table also holds one generic rule per provider and service. Checks from an unknown provider or service still need a last-resort rule.
+
+## D-050: Provisional capability list
+- Date: 2026-12-08
+- Area: Chain model
+- Question: What capabilities do "requires" and "gives" use (Q-010, D-023)?
+- Decision: A medium-sized list, drafted from the juice-shop report (Trivy 0.77.0, 148 unique vulnerabilities, 83 CWEs, 89 misconfigurations, 5 secrets):
+  - Starting positions (D-032): remote with no account; logged-in user; local on the host; upstream package.
+  - Stepping stones: privileged user (D-056); read files on the server; write files on the server; make server-side requests (SSRF, from CWE-918); control a victim's browser session (D-053); cloud credential; signing or private key; service password or token (D-057).
+  - Runtime goals (D-030): code execution; read sensitive data; change data or code; privilege escalation; credential theft; denial of service.
+  - Build-time goals (D-038): code execution on a developer or CI machine; steal build secrets; tamper with the built artifact.
+  The list is **provisional** until checked against a report from one of the user's own projects.
+- Reason: User chose the recommended "medium" size and to record it as provisional. Juice-shop is realistic and SchemaVersion 2, but it is not the user's project (D-006).
+- Consequences: Narrows Q-010 to re-checking the list. Translation rules are in D-051 to D-055. Unblocks drafting exposure rules (D-043) and scoring values (Q-011) against the same list.
+
+## D-051: CWE consequences count only when the CVSS impact confirms them
+- Date: 2026-12-08
+- Area: Chain model
+- Question: D-020 derives "gives" from CWE consequences plus CVSS impact. How do they combine when they disagree?
+- Decision: A CWE consequence gives its capability only if the CVSS impact backs it. Provisional mapping:
+  - Execute Unauthorized Code → code execution, if integrity impact is High.
+  - Read Application Data, Read Memory → read sensitive data, if confidentiality is at least Low.
+  - Read Files or Directories → read files, if confidentiality is at least Low.
+  - Modify Application Data, Modify Memory → change data or code, if integrity is at least Low.
+  - Modify Files or Directories → write files, if integrity is at least Low.
+  - Gain Privileges or Assume Identity → privilege escalation; confirming threshold still to be set (Q-019).
+  - DoS (any kind) → denial of service, if availability is at least Low.
+  - Bypass Protection Mechanism → see D-055.
+  - Hide Activities, Reduce Performance → ignored.
+  A vulnerability with no CVSS vector keeps its CWE consequences unconfirmed, at reduced link confidence.
+- Reason: User chose the recommended option. In the juice-shop report, CWE-22 (path traversal, 15 vulnerabilities) lists code execution, but its CVEs are mostly high confidentiality with no integrity impact. Taking either source alone would turn every path traversal into code execution.
+- Consequences: Refines D-020. Fewer false links. The threshold values are judgement calls that may change when checked against test targets (Q-011).
+
+## D-052: Vague CWE consequences fall back to CVSS, which never gives code execution alone
+- Date: 2026-12-08
+- Area: Chain model
+- Question: What does a finding give when its CWE consequences are only "Varies by Context", "Other", "Unexpected State" or "Alter Execution Logic"? And can the CVSS impact alone give code execution?
+- Decision: Those consequences are ignored and "gives" comes from the CVSS impact alone, at lower link confidence: confidentiality → read sensitive data, integrity → change data or code, availability → denial of service. CVSS alone never gives code execution, even at High/High/High; that needs a CWE consequence saying so.
+- Reason: User chose both recommended options. High on all three is common for bugs that are not code execution (11 vulnerabilities in juice-shop).
+- Consequences: Findings with vague CWEs still take part in chains, but can't be the code-execution step.
+
+## D-053: Client-side vulnerabilities give a browser-session capability, chosen by CWE
+- Date: 2026-12-08
+- Area: Chain model
+- Question: How are vulnerabilities whose impact lands in a victim's browser (e.g. XSS) modelled?
+- Decision: Vulnerabilities with a client-side CWE (XSS: CWE-79, CWE-80 and related; CSRF: CWE-352) give "control a victim's browser session" instead of server-side capabilities. This capability can satisfy steps that need a logged-in user. It never counts as code execution on the server. Whether a CWE counts as client-side is decided by a short list kept in the repo, not by the CVSS "scope changed" flag.
+- Reason: User chose "separate browser capability", then "CWE family" for how it is decided. In juice-shop, node-tar CVE-2026-24842 is "scope changed" and needs a victim's action, like the XSS findings, but it is file creation.
+- Consequences: XSS no longer reads as remote code execution. The client-side CWE list is still to be written (Q-020).
+
+## D-054: CVSS v4 vectors are read as well as v3
+- Date: 2026-12-08
+- Area: Chain model / Inputs and detection
+- Question: 28 of the 148 juice-shop vulnerabilities have only a CVSS v4 vector. How are they handled?
+- Decision: Read v4 as well. AV, PR and UI map as in v3. VC/VI/VA are the impact on the app. SC/SI/SA (impact on other systems) are treated like v3 "scope changed". When both versions exist, v3 is used.
+- Reason: User chose the recommended option. It covers all 28 without extra fetches.
+- Consequences: Refines D-020 and D-039. A missing v3 vector alone doesn't trigger an NVD lookup when v4 is present (D-024 still applies when neither is present).
+
+## D-055: "Bypass Protection Mechanism" means an authentication bypass only for authentication CWEs
+- Date: 2026-12-08
+- Area: Chain model
+- Question: "Bypass Protection Mechanism" is one of the most common CWE consequences (about 30 CWEs in juice-shop). What does it give?
+- Decision: Only CWEs about authentication or authorisation (e.g. CWE-287, 290, 295, 347, 285, 863) give an authentication bypass. An authentication bypass gives the logged-in user capability. For other CWEs the phrase is ignored and CVSS decides (D-052).
+- Reason: User chose both recommended options. Treating every bypass as an authentication bypass would link, for example, weak hashing to logged-in access.
+- Consequences: An authentication bypass doesn't give privileged user (D-056). The authentication CWE list is still to be written (Q-020).
+
+## D-056: CVSS "privileges required: High" requires a privileged-user capability
+- Date: 2026-12-08
+- Area: Chain model / Attacker model
+- Question: CVSS PR:High means an admin or privileged account is needed. How is it handled?
+- Decision: A new "privileged user" capability. No starting position provides it, so it must be gained through a step: privilege escalation, or a stolen admin credential.
+- Reason: User chose the recommended option; it matches what the CVSS score means.
+- Consequences: Extends D-032's positions with a capability that is only gained mid-chain. PR:Low requires logged-in user; PR:None requires only the position from the attack vector (D-039).
+
+## D-057: Credentials are typed by what they unlock
+- Date: 2026-12-08
+- Area: Chain model
+- Question: Is "holds a credential" one capability, or typed?
+- Decision: Typed: cloud credential, signing or private key, service password or token. Each secret category (D-048) maps to one type in the curated table.
+- Reason: User chose the recommended option: a JWT signing key can feed "forge a session" steps without also feeding cloud steps.
+- Consequences: The curated table needs a category → credential type mapping, and a rule for categories it doesn't list (Q-021). The credential theft goal (D-030) is met by gaining any type.
+
+## D-058: Hardening-only misconfigurations give nothing and are left out of chains
+- Date: 2026-12-08
+- Area: Chain model
+- Question: How are checks that give an attacker nothing directly treated (e.g. AWS-0124 missing rule description, 35 of 89 in juice-shop; DS-0026 no HEALTHCHECK; DS-0001 `:latest` tag; AWS-0178 VPC flow logs off)?
+- Decision: The curated table marks them as giving no capability, so they are never chain steps. The report states how many findings were left out this way.
+- Reason: User chose the recommended option.
+- Consequences: The curated table needs a "gives nothing" marker. Nothing disappears silently.
+
+## D-059: A configurable list of ignored paths, empty by default
+- Date: 2026-12-08
+- Area: Inputs and detection
+- Question: In juice-shop, 82 of 89 misconfigurations are in challenge snippets (`data/static/codefixes/*.tf`) and 2 of 5 secrets are in test specs, which are probably never deployed. Trivy can't tell. Can paths be ignored?
+- Decision: The user can list paths to ignore in config. Nothing is ignored unless listed. The report says which paths were ignored and how many findings that removed.
+- Reason: User chose the recommended option: predictable, and wrong guesses are the user's to correct. Built-in test/fixture exclusions were not chosen because they could hide a real key committed in a test file.
+- Consequences: Separate from D-045 (runtime versus build-time): this decides whether a finding counts at all. Applies to all three finding types.
+
+## D-060: Misconfigurations that expose the app count as exposure evidence
+- Date: 2026-12-08
+- Area: Attacker model
+- Question: Should misconfigurations such as AWS-0053 ("load balancer is exposed to the internet") or AWS-0164 ("public IP by default") affect exposure?
+- Decision: Yes. They can make the remote position available, labelled in the report as inferred from infrastructure code. They are not chain steps for this purpose.
+- Reason: User chose the recommended option. Making them chain steps would pair every public load balancer with every remote CVE as a two-step chain.
+- Consequences: The curated table marks which checks are exposure evidence. Ignored paths (D-059) apply first. Precedence otherwise stays as in D-037: the override beats inference.
+- Supersedes: D-036 (in part: exposure is inferred from runtime dependencies and from exposure misconfigurations, not from runtime dependencies only)

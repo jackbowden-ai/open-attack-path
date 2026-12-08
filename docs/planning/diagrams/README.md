@@ -7,6 +7,7 @@ Agreed 2026-11-25. Diagrams are written in **Mermaid** inside Markdown, so they 
 - [03-chain-data-model.md](03-chain-data-model.md): findings, weighted CWEs, capabilities, starting positions, links and chains, and how they relate.
 - [04-step-decision-tree.md](04-step-decision-tree.md): how one finding becomes a chain step: which rule sets its capabilities, its likelihood, and which chains it can join.
 - [05-attacker-model.md](05-attacker-model.md): which starting positions are available for a run, and how each chain's goal and starting position are judged.
+- [06-capability-translation.md](06-capability-translation.md): how CVSS, CWE consequences and the curated table become the capabilities a finding requires and gives, using the provisional capability list.
 
 Each has a rendered PNG alongside it with the same name for viewing without a Mermaid renderer. The `.md` file is the source; the PNG is a snapshot of it.
 
