@@ -14,7 +14,7 @@ flowchart TB
     subgraph V["Dependency vulnerabilities"]
         direction TB
         v[/"Vulnerability with CVSS and CWEs"/]
-        vecq{"Which CVSS vector?"}
+        vecq{"Which CVSS vector?<br/>open: Q-025"}
         v3["v3 when present"]
         v4["Otherwise v4"]
         none["No vector: unconfirmed"]
@@ -22,7 +22,7 @@ flowchart TB
         csq{"Client-side CWE?"}
         br["Victim's browser session"]
         kindq{"Each CWE consequence"}
-        map["Consequence confirmed<br/>by CVSS impact"]
+        map["Consequence confirmed<br/>by CVSS impact<br/>open: Q-024"]
         gp["Privilege escalation"]
         authq{"Authentication CWE?"}
         auth["Gives logged-in user"]
@@ -82,7 +82,8 @@ flowchart TB
     classDef open fill:#fff4e5,stroke:#d97706,stroke-dasharray:5 5,color:#111
     classDef data fill:#f3f4f6,stroke:#6b7280,color:#111
     classDef external fill:#ecfdf5,stroke:#059669,color:#111
-    class vecq,v3,v4,none,req,csq,br,kindq,map,gp,authq,auth,cvss,look,hitq,nothq,noth,cur,cred,gen,exp decided
+    class v3,v4,none,req,csq,br,kindq,gp,authq,auth,cvss,look,hitq,nothq,noth,cur,cred,gen,exp decided
+    class vecq,map partial
     class v,m,list data
 ```
 
@@ -91,7 +92,7 @@ flowchart TB
 | Box | Title | Detail |
 |---|---|---|
 | `v` | Vulnerability with CVSS and CWEs | Capabilities from CVSS and CWE (D-020)<br>CVSS and CWEs from the report, NVD filling gaps (D-024)<br>CWE consequences from the MITRE catalogue, downloaded every run (D-065); if the download fails, CVSS alone at lower confidence, flagged (D-066) |
-| `vecq` | Which CVSS vector? | v3 when present, otherwise v4 (D-054) |
+| `vecq` | Which CVSS vector? | v3 when present, otherwise v4 (D-054)<br>OPEN: which source's vector when Trivy has several, e.g. NVD and GitHub disagree for express-jwt CVE-2020-15084 (Q-025) |
 | `v3` | v3 when present | CVSS v3 vector (D-054) |
 | `v4` | Otherwise v4 | VC/VI/VA = impact on the app; SC/SI/SA treated like v3 scope changed (D-054) |
 | `none` | No vector: unconfirmed | CWE consequences kept unconfirmed, at reduced link confidence (D-051) |
@@ -99,7 +100,7 @@ flowchart TB
 | `csq` | Client-side CWE? | Seeds CWE-79, 80, 352, 601, 1021, 942 plus their view-1000 descendants (D-053, D-070) |
 | `br` | Victim's browser session | Gives control of a victim's browser session, decided by CWE, not by scope changed; can satisfy logged-in user steps, never server code execution (D-053) |
 | `kindq` | Each CWE consequence | Each consequence of each CWE (D-022) |
-| `map` | Consequence confirmed by CVSS impact | Counts only if CVSS impact confirms it (D-051):<br>Execute code → code execution, if integrity is High<br>Read application data or memory → read sensitive data, if confidentiality ≥ Low<br>Read files → read files, if confidentiality ≥ Low<br>Modify application data or memory → change data or code, if integrity ≥ Low<br>Modify files → write files, if integrity ≥ Low<br>DoS → denial of service, if availability ≥ Low<br>Hide activities, reduce performance → ignored<br>SSRF (CWE-918) → server-side requests (D-050) |
+| `map` | Consequence confirmed by CVSS impact | Counts only if CVSS impact confirms it (D-051):<br>Execute code → code execution, if integrity is High<br>Read application data or memory → read sensitive data, if confidentiality ≥ Low<br>Read files → read files, if confidentiality ≥ Low<br>Modify application data or memory → change data or code, if integrity ≥ Low<br>Modify files → write files, if integrity ≥ Low<br>DoS → denial of service, if availability ≥ Low<br>Hide activities, reduce performance → ignored<br>SSRF (CWE-918) → server-side requests (D-050)<br>OPEN: broad Class-level CWEs can give code execution on their own, e.g. CWE-285/863 on express-jwt CVE-2020-15084 (Q-024) |
 | `gp` | Privilege escalation | Gain Privileges → privilege escalation, confirmed when CVSS integrity impact is High (D-069) |
 | `authq` | Authentication CWE? | Seeds CWE-287, 290, 295, 347, 285, 863, 306, 639, 384 plus their view-1000 descendants (D-055, D-070) |
 | `auth` | Gives logged-in user | Authentication bypass gives the logged-in user position (D-055) |

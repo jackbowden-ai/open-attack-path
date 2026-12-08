@@ -11,24 +11,30 @@ The goal is to surface every decision that would change the design, and get the 
 
 1. **Load context.** Read `docs/planning/decisions.md` and `docs/planning/open-questions.md`. Never re-ask something already decided; build on it instead.
 2. **Name the area** being planned (from the user's request, or the topic list below). Tell the user which area this round covers.
-3. **Ask in rounds** with the AskUserQuestion tool (up to 4 questions per call, 2–4 options each):
-   - Each question must stand on its own: say why it matters in one clause.
-   - Give concrete options with their trade-offs in the description. Mark one "(Recommended)" only when there is a real reason, and say the reason.
+3. **Ask in rounds** with the AskUserQuestion tool. The user wants to understand every decision they make, not just pick an option (user's request, 2026-12-08), so write every question for someone who isn't a security specialist:
+   - **Plain English first.** Explain every technical term in the question itself, in a few words (e.g. "CWE, the public catalogue of weakness types"). The user may see only the question dialog, so don't rely on text written before it.
+   - **One concrete example.** Show what the choice means on a real finding, preferably from the juice-shop reference report (D-073), e.g. "a JWT library flaw that lets an attacker forge a login token".
+   - **Why it matters, in outcomes.** Say what the user would see differently in the final report, e.g. "this chain would be reported / left out / ranked lower".
+   - **Options say what happens in practice**, with their trade-offs. Mark one "(Recommended)" only when there is a real reason, and say the reason in plain words.
+   - **Always offer a way out.** Make the last option "Explain more first". Add "You decide" as an option when there is room; when a question needs three real options, end the question with "Not sure? Type 'you decide' under Other."
+   - **Two questions per round**, up to four only when they are short and closely related. Fewer, clearer questions beat a long dialog.
    - Use `multiSelect` when choices aren't mutually exclusive.
    - Use plain text questions instead when the answer is open-ended (e.g. "describe a chain you'd want this to catch").
+   - If the user picks **"Explain more first"**: explain in chat, using the example and the walkthrough (`docs/walkthrough.html`) where it helps, then ask the same question again.
+   - If the user picks **"You decide"**: give your recommendation and its reason in one or two plain sentences, record it with "Reason: on Claude's recommendation: …", and point it out in the play-back so the user can still change it.
 4. **Follow up.** After each round, look at what the answers imply and ask about new branches they open ("you chose X; does that mean Y, or Z?"). Keep going until no remaining question in the area would change the design.
 5. **Close the area** by asking: "Is there anything about <area> I haven't asked that you have opinions on?"
 6. **Record.**
    - Each answer → a new entry in `docs/planning/decisions.md` using the format in that file.
    - Each unanswered question, "not sure yet", or assumption → `docs/planning/open-questions.md`, noting what it blocks.
-7. **Play it back.** Summarise the decisions from this session in a few bullets and ask the user to confirm or correct them. This confirmation is the only approval: it covers the diagrams and the pull request too.
+7. **Play it back.** Summarise the decisions from this session in a few bullets, each in plain English with what it means in practice ("so a chain that needs X is now …"), mark the ones made on Claude's recommendation, and ask the user to confirm or correct them. Update the matching step of `docs/walkthrough.html` when a decision changes what it says. This confirmation is the only approval: it covers the diagrams and the pull request too.
 8. **Draw and raise one pull request, without asking again.** As soon as the user confirms, run `/draw-workflow` for everything the new decisions touch. Its pull request carries the interview's records (`decisions.md`, `open-questions.md`, reference updates) and the diagram changes together. Don't ask whether to draw, which diagrams to change or convert, or whether to split the work into separate pull requests. List what was drawn in the pull request and the final report instead. (User's instruction, 2026-12-08: "always run the draw workflow after approval".) The only reason to stop is a Git blocker: see `/draw-workflow` step 7.
 
 ## Rules
 
 - Do not write code, choose a stack, or fill gaps with your own assumptions during an interview.
 - Don't bundle a decision into a question's wording ("Should the Python CLI output Markdown?" presumes Python and CLI).
-- If the user says "you decide", give your recommendation with reasons, ask them to confirm it, and record it as a decision made on Claude's recommendation.
+- If the user says "you decide", give your recommendation with reasons and record it as a decision made on Claude's recommendation; the play-back is where they confirm it.
 
 ## Topic checklist for this project
 

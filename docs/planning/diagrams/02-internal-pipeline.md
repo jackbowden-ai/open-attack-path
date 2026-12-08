@@ -28,7 +28,7 @@ flowchart TB
     ovr[/"Exposure override (config)"/]
     d4[/"Available starting positions"/]
 
-    s5["5. Assign capabilities to each finding"]
+    s5["5. Assign capabilities to each finding<br/>open: Q-024, Q-025"]
     cwe[("MITRE CWE catalogue")]
     tbl[/"Curated table<br/>open: Q-011"/]
     d5[/"Findings with requires and gives"/]
@@ -82,8 +82,8 @@ flowchart TB
     classDef open fill:#fff4e5,stroke:#d97706,stroke-dasharray:5 5,color:#111
     classDef data fill:#f3f4f6,stroke:#6b7280,color:#111
     classDef external fill:#ecfdf5,stroke:#059669,color:#111
-    class s1,s2,s3,s5,k1 decided
-    class s4,s6,s7,k2 partial
+    class s1,s2,s3,k1 decided
+    class s4,s5,s6,s7,k2 partial
     class s8,k3 open
     class in,d2a,d2b,d3a,d3b,d4,d5,d6,d7,out,tbl,ovr,ign,k4 data
     class ext,cwe,k5 external
@@ -106,7 +106,7 @@ flowchart TB
 | `s4` | 4. Work out available starting positions | Work out which starting positions are available (D-032)<br>remote with no account, logged-in user, local on the host, upstream package<br>inferred from runtime dependencies (D-036)<br>and from misconfigurations marked as exposure evidence, e.g. public load balancer (D-060)<br>override beats inference: app type, then per-position on/off (D-037)<br>logged-in user available whenever remote is (D-035)<br>local on the host only when inferred or overridden (D-034)<br>OPEN: inference rules and app-type table, drafted from the juice-shop report (D-043, D-073, Q-022) |
 | `ovr` | Exposure override (config) | Optional exposure override in config (D-037) |
 | `d4` | Available starting positions | Available starting positions, each marked inferred, from IaC, or overridden (D-036, D-060) |
-| `s5` | 5. Assign capabilities to each finding | Assign capabilities to each finding, from the capability list (D-050), no longer provisional (D-073)<br>see diagram 06 for the translation rules<br>vulnerabilities: requires from CVSS v3 or v4 (D-020, D-054, D-056), gives from CWE consequences confirmed by CVSS impact (D-051 to D-055)<br>misconfigurations and secrets: curated table keyed by check ID or secret category, fallback by provider and service at lower confidence (D-021, D-047 to D-049)<br>hardening-only checks give nothing and are counted (D-058)<br>every CWE kept, weighted by specificity, source and MITRE guidance (D-022)<br>authentication and client-side CWEs: seed lists plus their descendants (D-053, D-055, D-070)<br>privilege escalation confirmed by high integrity impact (D-069)<br>secrets give one of four credential types (D-057, D-071, D-072) |
+| `s5` | 5. Assign capabilities to each finding | Assign capabilities to each finding, from the capability list (D-050), no longer provisional (D-073)<br>see diagram 06 for the translation rules<br>vulnerabilities: requires from CVSS v3 or v4 (D-020, D-054, D-056), gives from CWE consequences confirmed by CVSS impact (D-051 to D-055)<br>misconfigurations and secrets: curated table keyed by check ID or secret category, fallback by provider and service at lower confidence (D-021, D-047 to D-049)<br>hardening-only checks give nothing and are counted (D-058)<br>every CWE kept, weighted by specificity, source and MITRE guidance (D-022)<br>authentication and client-side CWEs: seed lists plus their descendants (D-053, D-055, D-070)<br>privilege escalation confirmed by high integrity impact (D-069)<br>secrets give one of four credential types (D-057, D-071, D-072)<br>OPEN: can a broad CWE give code execution on its own (Q-024); which CVSS source when Trivy has several (Q-025) |
 | `cwe` | MITRE CWE catalogue | Consequences, relationships, abstraction, mapping guidance<br>full catalogue (`cwec_latest.xml.zip`) downloaded every run (D-065)<br>download fails: the run continues on CVSS alone, and the report says so (D-066) |
 | `tbl` | Curated table | Curated table: misconfiguration and secret capabilities and likelihoods (D-021, D-027)<br>gives-nothing and exposure-evidence markers (D-058, D-060)<br>credential type per secret category: cloud, signing or private key, publishing token, service password or token; unknown categories give a service token at lower confidence (D-057, D-071, D-072)<br>OPEN: likelihood values (Q-011) |
 | `d5` | Findings with requires and gives | Findings with requires and gives, plus link confidence |
