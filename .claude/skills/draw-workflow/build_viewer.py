@@ -195,6 +195,7 @@ def check_details(d):
         return
     body = d["_mermaid"]
     nodes = set(re.findall(r"^\s*([A-Za-z_]\w*)\s*(?:\[|\(|\{|>)", body, re.M)) - set(d["legend"]) - {"subgraph"}
+    nodes |= set(re.findall(r"^\s*class\s+([A-Za-z_]\w*)\s*\{", body, re.M))  # class-diagram boxes
     rows = set(d["details"])
     for n in sorted(nodes - rows):
         print(f"  warning: {d['file']}: box '{n}' has no row in Box details")
@@ -319,6 +320,9 @@ def render(d, tmp, cfg):
 
 
 def main():
+    # Titles contain characters like "→"; the Windows console code page can't print them.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if not DIAGRAMS.is_dir():
         raise SystemExit("Run from the repo root (docs/planning/diagrams not found)")
     entries, mentions = load_records()
