@@ -377,3 +377,11 @@ Entry format:
 - Decision: Every misconfiguration and secret can appear in either kind of chain. No file-location rules and no extra column in the curated table.
 - Reason: User's choice ("Both chain types").
 - Consequences: Resolves Q-015. The simplest option, but it may produce build-time chains through runtime-only settings (and the reverse), which the report reader has to judge.
+
+## D-046: Only Trivy SchemaVersion 2 reports are accepted
+- Date: 2026-12-08
+- Area: Inputs and detection
+- Question: Which Trivy JSON formats does the tool accept (Q-005)?
+- Decision: Only reports with `"SchemaVersion": 2`, the format Trivy has written since v0.20.0 and still writes today. The legacy format (a top-level list of results, Trivy v0.19 and earlier) is not supported.
+- Reason: User: "I believe we should support only schemaVersion 2." No current Trivy can produce the legacy format, and it lacks fields the engine relies on (`CweIDs`, `CVSS`, `Class`, `Packages`, `Dev`).
+- Consequences: Narrows Q-005: still open are which Trivy versions within SchemaVersion 2 are tested, and what the tool does with a legacy or untested report (ties to input validation, Q-006). The legacy demo report in `.claude/Trivy/` can still be used for planning (its CVE IDs, looked up via NVD), but not as an input fixture.

@@ -1,0 +1,3 @@
+# Scan output. Reports can contain (masked) secret matches and file contents
+# from the scanned repository; commit a report only on purpose, after review.
+reports/
