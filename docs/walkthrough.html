@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>open-attack-path · Decision walkthrough</title>
+<style>
+/* Same look as explainer.html: one calm reading column, wider rows for figures */
+:root {
+  --bg: #fafbfc; --surface: #ffffff; --fg: #15181e; --muted: #5b6270; --line: #dfe3e9;
+  --accent: #2563eb; --accent-soft: #e8f0fe; --open: #b45309; --open-soft: #fff4e5;
+  --done: #15803d; --done-soft: #e9f7ee; --danger: #c2410c; --danger-soft: #fff1ea;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --text: 65ch; --wide: 1080px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0f13; --surface: #15181e; --fg: #e9ecf1; --muted: #9aa2b0; --line: #2a2f38;
+    --accent: #7ea2f7; --accent-soft: #1a2540; --open: #f0a43a; --open-soft: #2d2212;
+    --done: #5fcf8a; --done-soft: #13281c; --danger: #fb8c5a; --danger-soft: #2e1a12;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 100%/1.6 var(--font); margin: 0;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 4rem max(16px, env(safe-area-inset-left, 0px)); }
+main { display: flex; flex-direction: column; gap: 4.5rem; max-width: var(--wide); margin: 0 auto; }
+section { display: flex; flex-direction: column; gap: 1.25rem; scroll-margin-top: 1rem; }
+.prose { max-width: var(--text); display: flex; flex-direction: column; gap: 1rem; }
+.muted { color: var(--muted); }
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 650; }
+h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1.05; letter-spacing: -0.03em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; letter-spacing: -0.02em; }
+h3 { font-size: 1.125rem; line-height: 1.3; letter-spacing: -0.01em; }
+p { margin: 0; }
+ul, ol { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+code, .id { font-family: var(--mono); font-size: 0.875em; }
+.id { color: var(--accent); white-space: nowrap; font-weight: 600; }
+.id.q { color: var(--open); }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* Hero */
+.hero { padding-top: 4.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.hero .lede { font-size: 1.25rem; line-height: 1.5; color: var(--muted); max-width: 56ch; }
+.status { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 550; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--open); }
+.pill .dot.ok { background: var(--done); }
+.pill strong { color: var(--fg); font-variant-numeric: tabular-nums; font-weight: 650; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.9375rem; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+nav.toc a { color: var(--muted); text-decoration: none; }
+@media (hover: hover) { nav.toc a:hover { color: var(--fg); } }
+
+/* Reading guide */
+.guide { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0.75rem 2rem; list-style: none; padding: 0; }
+.guide li { display: flex; flex-direction: column; gap: 0.2rem; padding-left: 0.9rem; border-left: 3px solid var(--line); }
+.guide li.ex { border-color: var(--accent); }
+.guide li.dc { border-color: var(--fg); }
+.guide li.al { border-color: var(--open); }
+.guide li span { color: var(--muted); font-size: 0.9375rem; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+th, td { text-align: left; padding: 0.65rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+td.nowrap { white-space: nowrap; }
+
+/* Chain figure */
+.canvas { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1rem; box-shadow: var(--shadow); overflow-x: auto; }
+.canvas svg { display: block; width: 100%; height: auto; min-width: 760px; }
+svg text { font-family: var(--font); }
+svg .node rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .node.step rect { stroke: var(--accent); }
+svg .node.attacker rect { fill: var(--fg); stroke: var(--fg); }
+svg .node.attacker .t, svg .node.attacker .m { fill: var(--bg); }
+svg .node.goal rect { fill: var(--danger-soft); stroke: var(--danger); }
+svg .node.goal .t { fill: var(--danger); }
+svg .t { font-size: 13.5px; font-weight: 650; fill: var(--fg); }
+svg .m { font-size: 11px; fill: var(--muted); font-family: var(--mono); }
+svg .edge path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+svg .edge.warn path { stroke: var(--open); stroke-dasharray: 5 4; }
+svg .edge text { font-size: 11.5px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+svg .edge.warn text { fill: var(--open); }
+svg .arrow { fill: var(--muted); }
+svg .arrow.warn { fill: var(--open); }
+.caption { font-size: 0.875rem; color: var(--muted); max-width: var(--text); }
+
+/* Stage cards */
+.stages { display: flex; flex-direction: column; gap: 1.5rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem 1.4rem 1.4rem;
+  display: flex; flex-direction: column; gap: 1rem; scroll-margin-top: 1rem; }
+.card header { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.card .n { font: 600 0.75rem var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.card .what { max-width: var(--text); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 900px) { .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+.box { border-radius: 12px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
+.box .k { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.box.ex { background: var(--accent-soft); }
+.box.ex .k { color: var(--accent); }
+.box.dc { border: 1px solid var(--line); }
+.box.dc .k { color: var(--muted); }
+.box.al { border-left: 3px solid var(--open); border-radius: 0 12px 12px 0; padding-block: 0.6rem; background: var(--open-soft); }
+.box.al .k { color: var(--open); }
+.box p, .box li { font-size: 0.9375rem; }
+.decs { list-style: none; padding: 0; gap: 0.45rem; }
+.decs li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 0.5rem; }
+.decs li .id { padding-top: 0.05rem; }
+.needgive { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+@media (min-width: 600px) { .needgive { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.needgive div { background: var(--surface); border-radius: 10px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.needgive strong { font-size: 0.8125rem; }
+.needgive ul { font-size: 0.875rem; gap: 0.25rem; }
+.flag { color: var(--open); font-weight: 650; }
+.tag { font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; padding: 0.15rem 0.45rem; border-radius: 5px; white-space: nowrap; }
+.tag.open { color: var(--open); border: 1px dashed currentColor; }
+.tag.done { color: var(--done); background: var(--done-soft); }
+
+/* Formula */
+.formula { font-family: var(--mono); font-size: 0.95rem; background: var(--surface); border-radius: 10px; padding: 0.7rem 0.9rem; display: flex; flex-direction: column; gap: 0.2rem; overflow-x: auto; }
+.formula .c { color: var(--muted); font-family: var(--font); font-size: 0.85em; }
+
+/* Open-question cards */
+.qs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.qcard { border: 1px dashed var(--open); background: var(--open-soft); border-radius: 14px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.qcard p { font-size: 0.9375rem; }
+
+/* Glossary */
+.terms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 0.75rem 1.5rem; margin: 0; }
+.term { border-top: 1px solid var(--line); padding-top: 0.75rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.term dt { font-weight: 650; }
+.term dd { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+
+/* Decision index */
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+summary { cursor: pointer; padding: 0.85rem 1.1rem; font-weight: 650; }
+summary .muted { font-weight: 400; font-size: 0.875rem; }
+details[open] summary { border-bottom: 1px solid var(--line); }
+details .decs { padding: 0.9rem 1.1rem 1.1rem; }
+details .decs li { font-size: 0.9375rem; }
+.sup { color: var(--muted); font-size: 0.8125rem; }
+.index { display: flex; flex-direction: column; gap: 0.6rem; }
+
+footer { max-width: var(--wide); margin: 4rem auto 0; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: 0.875rem; color: var(--muted); }
+</style>
+
+<main>
+  <header class="hero">
+    <span class="eyebrow">Decision walkthrough</span>
+    <h1>One real attack, every decision</h1>
+    <p class="lede">This page follows a single attack chain from a real scan report through each of the tool's eight stages. At every stage it says, in plain English, which of your decisions apply and what they mean in practice.</p>
+    <div class="status">
+      <span class="pill"><span class="dot ok"></span><strong>73</strong> decisions explained</span>
+      <span class="pill"><span class="dot"></span><strong>6</strong> open questions</span>
+      <span class="pill">Example: OWASP Juice Shop</span>
+    </div>
+    <nav class="toc" aria-label="On this page">
+      <a href="#read">How to read this</a>
+      <a href="#project">The example project</a>
+      <a href="#chain">The chain</a>
+      <a href="#walk">Stage by stage</a>
+      <a href="#more">More from the same report</a>
+      <a href="#found">What the example turned up</a>
+      <a href="#terms">Words used here</a>
+      <a href="#index">Every decision</a>
+    </nav>
+  </header>
+
+  <section id="read">
+    <span class="eyebrow">How to read this</span>
+    <div class="prose">
+      <h2>Three kinds of box at every stage</h2>
+      <p>Each stage below has the same three parts. You don't need the decision numbers to follow along; they're there so you can find the full record in <code>docs/planning/decisions.md</code>. Unfamiliar words are explained in <a href="#terms">Words used here</a>.</p>
+    </div>
+    <ul class="guide">
+      <li class="ex"><strong>In our example</strong><span>What actually happens to the chain we're following, with real numbers from the Juice Shop scan.</span></li>
+      <li class="dc"><strong>Your decisions here</strong><span>Each decision that shapes this stage, one plain sentence each.</span></li>
+      <li class="al"><strong>If you'd chosen differently</strong><span>What would change in the report, so you can judge whether you still agree.</span></li>
+    </ul>
+  </section>
+
+  <section id="project">
+    <span class="eyebrow">The example project</span>
+    <div class="prose">
+      <h2>OWASP Juice Shop, scanned with Trivy 0.77.0</h2>
+      <p>Juice Shop is a web shop built on purpose to be insecure, so people can practise finding its flaws. You chose its scan as the reference project the tool is designed against (D-073). It's a typical small Node.js web app, the kind of project the tool is for (D-007).</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>In the report</th><th>Count</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>Library vulnerabilities</td><td class="num">189</td><td>Known bugs in the open-source libraries the app uses (148 different ones; some appear in more than one place).</td></tr>
+          <tr><td>Libraries listed</td><td class="num">1,879</td><td>Everything the app depends on, directly or indirectly. 776 are only used while developing or testing.</td></tr>
+          <tr><td>Misconfigurations</td><td class="num">89</td><td>Risky settings in the cloud set-up files and Dockerfiles. 82 of them are in a folder of deliberately broken practice examples.</td></tr>
+          <tr><td>Secrets</td><td class="num">5</td><td>Keys and tokens left in files. This page names only their type and location, never their contents (D-013).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="chain">
+    <span class="eyebrow">The chain we'll follow</span>
+    <div class="prose">
+      <h2>From a permissions flaw to running code on the server</h2>
+      <p>Two library bugs in Juice Shop, each only "High" on its own. The first, in <strong>express-jwt</strong>, lets someone with no account get past the app's permission checks. The second, in <strong>lodash</strong>, lets an administrator run commands on the server, which sounds safe because only administrators can reach it. Together, a stranger on the internet can run code on the server.</p>
+    </div>
+    <div class="canvas" role="img" aria-label="Chain diagram: anyone on the internet uses the express-jwt authorization bypass to become a privileged user, then the lodash command injection to run code on the server. A dashed line shows that the express-jwt step also claims code execution by itself.">
+      <svg viewBox="0 0 1000 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow warn" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <g class="edge"><path d="M170,72 L248,72" marker-end="url(#ah)"/><text x="209" y="58" text-anchor="middle">no account</text></g>
+        <g class="edge"><path d="M442,72 L558,72" marker-end="url(#ah)"/><text x="500" y="58" text-anchor="middle">gives</text><text x="500" y="96" text-anchor="middle">privileged user</text></g>
+        <g class="edge"><path d="M752,72 L848,72" marker-end="url(#ah)"/><text x="800" y="58" text-anchor="middle">gives</text><text x="800" y="96" text-anchor="middle">run code</text></g>
+        <g class="edge warn"><path d="M345,112 C345,182 920,182 920,106" marker-end="url(#ahw)"/><text x="632" y="176" text-anchor="middle">the first step also claims "run code" by itself (Q-024)</text></g>
+        <g class="node attacker"><rect x="10" y="40" width="160" height="64" rx="12"/><text class="t" x="90" y="68" text-anchor="middle">Anyone on the</text><text class="t" x="90" y="86" text-anchor="middle">internet</text></g>
+        <g class="node step"><rect x="250" y="32" width="190" height="80" rx="12"/><text class="t" x="345" y="58" text-anchor="middle">express-jwt 0.1.3</text><text class="t" x="345" y="76" text-anchor="middle">authorization bypass</text><text class="m" x="345" y="98" text-anchor="middle">CVE-2020-15084</text></g>
+        <g class="node step"><rect x="560" y="32" width="190" height="80" rx="12"/><text class="t" x="655" y="58" text-anchor="middle">lodash 2.4.2</text><text class="t" x="655" y="76" text-anchor="middle">admin command injection</text><text class="m" x="655" y="98" text-anchor="middle">CVE-2021-23337</text></g>
+        <g class="node goal"><rect x="850" y="40" width="140" height="64" rx="12"/><text class="t" x="920" y="68" text-anchor="middle">Goal: run code</text><text class="t" x="920" y="86" text-anchor="middle">on the server</text></g>
+      </svg>
+    </div>
+    <p class="caption">The chain as the tool would find it today. The dashed line is a surprise the example turned up; see <a href="#found">What the example turned up</a>.</p>
+  </section>
+
+  <section id="walk">
+    <span class="eyebrow">Stage by stage</span>
+    <div class="prose">
+      <h2>The eight stages, with this chain going through them</h2>
+      <p>These are the same eight stages as in the <a href="explainer.html#how">project primer</a> and the <a href="planning/diagrams/viewer.html#02">pipeline diagram</a>.</p>
+    </div>
+
+    <div class="stages">
+      <article class="card" id="s1">
+        <header><span class="n">STAGE 1</span><h3>Load the report</h3><span class="tag done">Decided</span></header>
+        <p class="what">You run Trivy on your project yourself, then hand the tool the one JSON file Trivy writes. The tool first checks that the file is something it can work with.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p>The Juice Shop report is in Trivy's current format ("SchemaVersion 2") and was made by Trivy 0.77.0, the version the tool is tested against, so it's accepted with no warnings.</p>
+            <p>It was made with the full command: it contains misconfigurations and marks 776 development-only libraries, so there's no "wrong options" warning either.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-001</span><span>One Trivy JSON file per run, made by you beforehand.</span></li>
+              <li><span class="id">D-002</span><span>Trivy scans your project folder, not a container image.</span></li>
+              <li><span class="id">D-046</span><span>Only Trivy's current report format is accepted.</span></li>
+              <li><span class="id">D-062</span><span>An old-format report is refused with a clear message; a report from an untested Trivy version is analysed, with a warning.</span></li>
+              <li><span class="id">D-063</span><span>Tested against Trivy 0.77.0; the baseline moves only on purpose.</span></li>
+              <li><span class="id">D-064</span><span>If the report looks like it was made with the wrong options, you get a warning and the right command, not a refusal.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>Accepting the old format would mean many findings arrive with no weakness type or severity details, so the tool couldn't work out what they lead to.</p></div>
+      </article>
+
+      <article class="card" id="s2">
+        <header><span class="n">STAGE 2</span><h3>Pick out the findings</h3><span class="tag done">Decided</span></header>
+        <p class="what">The tool pulls out the three kinds of finding that can be links in a chain, plus the full list of libraries.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p>Both bugs in our chain come from <code>package-lock.json</code>, the file that pins the exact library versions the server uses. Neither library is development-only, so both count as running in production.</p>
+            <p>The private key in <code>lib/insecurity.ts</code> is kept as a finding, but only its type and location; the key itself is never stored.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-003</span><span>Three kinds of finding can be chain steps: library vulnerabilities, misconfigurations and secrets. Operating-system packages are left out.</span></li>
+              <li><span class="id">D-004</span><span>The scan includes development-only libraries too.</span></li>
+              <li><span class="id">D-013</span><span>Secrets are shown only as type, file and line, never the value.</span></li>
+              <li><span class="id">D-059</span><span>You can list folders to ignore; nothing is ignored unless you list it.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>If test folders were ignored automatically, the two tokens in Juice Shop's <code>.spec.ts</code> test files would disappear, but so would a real key someone accidentally committed in a test.</p></div>
+      </article>
+
+      <article class="card" id="s3">
+        <header><span class="n">STAGE 3</span><h3>Look up extra facts</h3><span class="tag done">Decided</span></header>
+        <p class="what">Trivy says which bugs exist. To judge how they connect and how likely they are to be used, the tool looks up extra facts online on every run.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Bug</th><th>EPSS</th><th>On KEV?</th></tr></thead>
+              <tbody>
+                <tr><td>express-jwt bypass</td><td class="num">0.0108</td><td>No</td></tr>
+                <tr><td>lodash injection</td><td class="num">0.2061</td><td>No</td></tr>
+              </tbody>
+            </table></div>
+            <p>EPSS is the estimated chance that someone tries to exploit the bug in the next 30 days: about 1% and 21% here. Neither is on the US list of bugs known to be used in real attacks (KEV). Values from 8 December 2026; they change daily.</p>
+            <p>Trivy already supplied each bug's weakness type (CWE) and severity details (CVSS), so the tool doesn't need to ask NVD.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-009</span><span>The tool adds weakness types, exploit odds (EPSS), the known-exploited list (KEV) and NVD details.</span></li>
+              <li><span class="id">D-010</span><span>All of it is fetched fresh on every run; nothing is cached.</span></li>
+              <li><span class="id">D-011</span><span>If a source is down, the run carries on and the report says what was missing.</span></li>
+              <li><span class="id">D-012</span><span>An NVD key is optional, and never shown.</span></li>
+              <li><span class="id">D-024</span><span>NVD is asked only when Trivy's data has gaps, or about every bug if you set a key.</span></li>
+              <li><span class="id">D-065</span><span>The full catalogue of weakness types is downloaded each run.</span></li>
+              <li><span class="id">D-066</span><span>If that download fails, the run carries on using severity details alone, and says so.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>With a local cache, runs would work offline and give the same answer twice, but the exploit odds could be weeks out of date.</p></div>
+      </article>
+
+      <article class="card" id="s4">
+        <header><span class="n">STAGE 4</span><h3>Work out where an attacker can start</h3><span class="tag open">Partly open</span></header>
+        <p class="what">Before linking anything, the tool decides which starting points are realistic for this app: a stranger on the internet, a logged-in user, someone already on the machine, or a poisoned library.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p>Juice Shop's real cloud set-up file (<code>infrastructure/terraform/networking.tf</code>) puts a load balancer on the public internet (check AWS-0053). That's evidence the app is reachable, so <strong>"anyone on the internet" is available</strong>, labelled "inferred from infrastructure code".</p>
+            <p>Because the internet start is available, <strong>"logged-in user" is too</strong>. "Someone on the machine" isn't, and "poisoned library" isn't either, because the report flags no malicious package.</p>
+            <p>Our chain starts from the internet with no account, so its start is available.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-032</span><span>Four starting points: anyone on the internet, a logged-in user, someone on the machine, a poisoned library.</span></li>
+              <li><span class="id">D-036</span><span>Starting points are guessed from the libraries the app runs with, and you can override them.</span></li>
+              <li><span class="id">D-060</span><span>Settings that put the app on the internet, like a public load balancer, count as evidence too.</span></li>
+              <li><span class="id">D-035</span><span>If anyone can reach the app, a logged-in user is assumed possible too.</span></li>
+              <li><span class="id">D-034</span><span>"On the machine" counts only if guessed or set by you.</span></li>
+              <li><span class="id">D-037</span><span>Your override picks an app type, then switches single starting points on or off.</span></li>
+              <li><span class="id">D-067</span><span>"Poisoned library" counts only when the report flags a malicious package.</span></li>
+              <li><span class="id q">Q-022</span><span>Still open: the rules for which libraries mean which starting points (for example, "a web framework means internet-facing").</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>If a logged-in user weren't assumed whenever the app is internet-facing, you'd have to tell the tool whether the app has user accounts, or lose chains that start from one.</p></div>
+      </article>
+
+      <article class="card" id="s5">
+        <header><span class="n">STAGE 5</span><h3>Work out what each finding needs and gives</h3><span class="tag open">Partly open</span></header>
+        <p class="what">This is the heart of the tool. For every finding it writes two short lists: what an attacker must already have to use it ("needs"), and what they gain by using it ("gives"). For library bugs, "needs" comes from the bug's CVSS severity details, and "gives" comes from its weakness type (CWE), but only where the CVSS details agree.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p><strong>Step 1: express-jwt</strong> &nbsp;<code class="muted">AV:N PR:N UI:N · C:H I:H A:N</code></p>
+            <div class="needgive">
+              <div><strong>Needs</strong><ul><li>To reach it over the internet (AV:N)</li><li>No account (PR:N)</li><li>No victim to click anything (UI:N)</li></ul></div>
+              <div><strong>Gives</strong><ul><li>Logged-in user: its weakness type is about permissions, and for those "bypasses a protection" means a login bypass</li><li><strong>Privileged user</strong>: "gain privileges", confirmed by a High integrity score</li><li>Read and change data, read and write files</li><li><span class="flag">Run code</span>: see <a href="#found">Q-024</a></li></ul></div>
+            </div>
+            <p><strong>Step 2: lodash</strong> &nbsp;<code class="muted">AV:N PR:H UI:N · C:H I:H A:H</code></p>
+            <div class="needgive">
+              <div><strong>Needs</strong><ul><li>To reach it over the internet</li><li><strong>A privileged user</strong> (PR:H, an admin account)</li></ul></div>
+              <div><strong>Gives</strong><ul><li><strong>Run code</strong>: its weakness type (CWE-94, code injection) says so, and its High integrity score confirms it</li><li>Privilege escalation</li></ul></div>
+            </div>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-020</span><span>For library bugs, "needs" comes from the CVSS details and "gives" from the weakness type plus CVSS.</span></li>
+              <li><span class="id">D-051</span><span>A weakness type's effect counts only if the CVSS details back it up.</span></li>
+              <li><span class="id">D-052</span><span>Vague effects fall back to CVSS alone, which can never say "run code".</span></li>
+              <li><span class="id">D-055</span><span>"Bypasses a protection" means "gets you logged in" only for login and permission weaknesses.</span></li>
+              <li><span class="id">D-070</span><span>Those login weaknesses are a named list (for example CWE-285, CWE-863) plus all their sub-types.</span></li>
+              <li><span class="id">D-056</span><span>Admin-only bugs need a "privileged user" step first; nobody starts as one.</span></li>
+              <li><span class="id">D-069</span><span>"Gain privileges" counts only when CVSS rates the integrity impact High.</span></li>
+              <li><span class="id">D-022</span><span>A bug can have several weakness types; all are kept, each weighted by how well it fits. The weight affects confidence, not the score.</span></li>
+              <li><span class="id">D-054</span><span>Newer CVSS v4 details are read too.</span></li>
+              <li><span class="id">D-050</span><span>The fixed list of things an attacker can need or gain (see <a href="#terms">Words used here</a>).</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>If a weakness type's effects counted without the CVSS check (D-051), every path-traversal bug in Juice Shop would count as "run code", because that weakness type's catalogue entry lists it. The report would be flooded with false chains.</p></div>
+      </article>
+
+      <article class="card" id="s6">
+        <header><span class="n">STAGE 6</span><h3>Link findings into chains</h3><span class="tag done">Decided</span></header>
+        <p class="what">The tool links two findings when the first gives what the second needs, and keeps going until the chain reaches something an attacker actually wants.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p>express-jwt <strong>gives</strong> a privileged user; lodash <strong>needs</strong> a privileged user. That's a link.</p>
+            <p>The result: <em>internet → express-jwt → lodash → run code</em>. It has two steps (the limit is three), every step is a real finding from the report, and it ends in a goal, so it's kept.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-005</span><span>A chain is two or more weaknesses that, used in order, achieve something none could alone.</span></li>
+              <li><span class="id">D-016</span><span>One step links to the next when it gives what the next one needs.</span></li>
+              <li><span class="id">D-017</span><span>Every step must be a real finding from the report.</span></li>
+              <li><span class="id">D-018</span><span>Chains are at most three steps unless you change the setting.</span></li>
+              <li><span class="id">D-019</span><span>Single findings aren't reported, only chains of two or more.</span></li>
+              <li><span class="id">D-025</span><span>A chain must end in an attacker goal.</span></li>
+              <li><span class="id">D-029</span><span>A finding appears once per chain; the same findings in a different order are shown once.</span></li>
+              <li><span class="id">D-028</span><span>Development-only libraries form separate "build-time" chains.</span></li>
+              <li><span class="id">D-045</span><span>Misconfigurations and secrets can join either kind of chain.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>If links came only from MITRE's recorded "this weakness can lead to that one" relationships (D-016), this chain wouldn't be found: those relationships are too sparse to catch most chains.</p></div>
+      </article>
+
+      <article class="card" id="s7">
+        <header><span class="n">STAGE 7</span><h3>Score and rank</h3><span class="tag open">Numbers open</span></header>
+        <p class="what">Every chain gets a score: how likely it is to work, times how bad the outcome is. Chains are then listed from highest to lowest.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <div class="formula">
+              <span>likelihood = 0.0108 × 0.2061 ≈ 0.0022</span>
+              <span class="c">both steps must work, so their chances multiply</span>
+              <span>impact = "run code"</span>
+              <span class="c">the worst outcome on your list</span>
+              <span>score = likelihood × impact</span>
+            </div>
+            <p>The start is available, so the chain is ranked with the others rather than pushed to the bottom. How confident the tool is in each link is shown next to the score, not mixed into it.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-026</span><span>Score = how likely × how bad; step chances multiply.</span></li>
+              <li><span class="id">D-027</span><span>Each step's chance is its EPSS; known-exploited bugs get a minimum; misconfigurations and secrets get a fixed value.</span></li>
+              <li><span class="id">D-040</span><span>Steps that need a victim to click are allowed, but count as less likely.</span></li>
+              <li><span class="id">D-041</span><span>How bad, in order: run code, then read or change data, then privilege escalation or credential theft, then taking the service down.</span></li>
+              <li><span class="id">D-033</span><span>Chains whose start isn't available are still shown, below all the others.</span></li>
+              <li><span class="id">D-068</span><span>One ranked list, each chain tagged runtime or build-time.</span></li>
+              <li><span class="id q">Q-011</span><span>Still open: the actual numbers (impact values, the known-exploited minimum, the victim-click reduction).</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>Scoring a chain by its weakest step instead of multiplying would give 0.0108 here instead of 0.0022, and long chains would no longer score lower than short ones.</p></div>
+      </article>
+
+      <article class="card" id="s8">
+        <header><span class="n">STAGE 8</span><h3>Write the report</h3><span class="tag open">Format open</span></header>
+        <p class="what">The tool writes up every chain so that both a developer and a non-specialist can follow it.</p>
+        <div class="cols">
+          <div class="box ex"><span class="k">In our example</span>
+            <p>The chain appears tagged "runtime". It shows each step's library, version and file, why the steps link, the score, the confidence, and the starting point with where that came from ("inferred from infrastructure code").</p>
+            <p>Upgrading either library breaks the chain: express-jwt to 6.0.0, or lodash to 4.17.21.</p>
+          </div>
+          <div class="box dc"><span class="k">Your decisions here</span>
+            <ul class="decs">
+              <li><span class="id">D-015</span><span>The report helps you see combined risk, prioritise fixes, explain to non-specialists, and learn.</span></li>
+              <li><span class="id">D-013</span><span>Secret values are never shown.</span></li>
+              <li><span class="id">D-011</span><span>Missing data is stated, with the chains it may affect.</span></li>
+              <li><span class="id">D-061</span><span>Everything is worked out from the report; the tool never touches a running system.</span></li>
+              <li><span class="id q">Q-023</span><span>Still open: the file format and layout, and whether the report points out the cheapest fix.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="box al"><span class="k">If you'd chosen differently</span><p>If secret values were partly shown, the report couldn't be safely shared or committed.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="more">
+    <span class="eyebrow">More from the same report</span>
+    <div class="prose">
+      <h2>Other findings, and what your decisions do with them</h2>
+      <p>The lead chain doesn't touch every decision. These Juice Shop findings show the rest at work.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Finding in Juice Shop</th><th>What the tool does with it</th><th>Because of</th></tr></thead>
+        <tbody>
+          <tr><td>A bug in <strong>vite</strong> (CVE-2026-112947) that lets anyone read files, then the <strong>private key</strong> in <code>lib/insecurity.ts</code></td><td>Forms a chain ending in <strong>credential theft</strong>: the file bug gives "read files", and the key is a "signing or private key". The chain stops there, because no finding in the report needs a signing key to be used.</td><td class="nowrap">D-031, D-057, D-071, D-017</td></tr>
+          <tr><td><strong>cross-spawn</strong> command injection, a development-only library</td><td>Can only appear in build-time chains (attacks on a developer's or build machine), shown in the same list but tagged "build-time".</td><td class="nowrap">D-028, D-038, D-042, D-068</td></tr>
+          <tr><td>XSS bugs in <strong>sanitize-html</strong> (a victim must view a page)</td><td>Give control of a victim's browser, not the server. Can stand in for a logged-in user; count as less likely because a victim has to act.</td><td class="nowrap">D-053, D-070, D-040</td></tr>
+          <tr><td>A <strong>tar</strong> bug that needs someone already on the machine</td><td>Can be a middle step. A chain that would have to start with it is still shown, but below all the others.</td><td class="nowrap">D-039, D-034, D-033</td></tr>
+          <tr><td>35 × <strong>AWS-0124</strong> "security group rule has no description"</td><td>Tidying-up only: it gives an attacker nothing, so it's never a step. The report counts how many were left out this way.</td><td class="nowrap">D-058</td></tr>
+          <tr><td>82 misconfigurations in <code>data/static/codefixes/</code> (practice examples)</td><td>Counted like any other, unless you add that folder to the ignore list.</td><td class="nowrap">D-059</td></tr>
+          <tr><td><strong>AWS-0053</strong> public load balancer</td><td>Not a step. It's evidence the app is on the internet (stage 4).</td><td class="nowrap">D-060</td></tr>
+          <tr><td>Two tokens in <code>.spec.ts</code> test files</td><td>Count as a "service password or token". Kept unless you ignore the test folders.</td><td class="nowrap">D-071, D-059</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">What a secret needs before it can be used (for example "read files" for a key in a source file) comes from the hand-written table the tool will ship with (D-021). Its contents are written when the tool is built.</p>
+  </section>
+
+  <section id="found">
+    <span class="eyebrow">What the example turned up</span>
+    <div class="prose">
+      <h2>Two gaps the walkthrough found</h2>
+      <p>Following a real chain step by step showed two things the decisions don't settle yet. They're recorded as open questions, to be asked in plain English in the next interview. Finding them now is cheaper than finding them in code.</p>
+    </div>
+    <div class="qs">
+      <div class="qcard">
+        <span class="id q">Q-024</span>
+        <h3>Can a vague weakness type make a bug "run code" by itself?</h3>
+        <p>express-jwt's weakness types (CWE-285, CWE-863) are broad, catch-all categories. Their catalogue entries list "run code" among many possible effects, and the bug's CVSS rates integrity High. So under D-051 the tool would say this permissions bug alone lets an attacker run code, which overstates it.</p>
+        <p class="muted">Why it matters: such a bug becomes a "run code" step wherever it appears, pushing chains to the top of the report that don't deserve it.</p>
+      </div>
+      <div class="qcard">
+        <span class="id q">Q-025</span>
+        <h3>When sources disagree about a bug, whose details are used?</h3>
+        <p>Trivy often carries CVSS details from several sources. For express-jwt, NVD says "no account needed, no victim needed", while GitHub says "needs a logged-in user, and a victim must act". No decision says which one wins.</p>
+        <p class="muted">Why it matters: with GitHub's details, the first step needs a logged-in user and counts as less likely, so the chain scores differently.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="terms">
+    <span class="eyebrow">Words used here</span>
+    <h2>Plain-English meanings</h2>
+    <dl class="terms">
+      <div class="term"><dt>Trivy</dt><dd>A free scanner that lists known problems in a project. The tool reads its report.</dd></div>
+      <div class="term"><dt>Library (dependency)</dt><dd>Someone else's code your app uses. "Development-only" libraries are used while building or testing, not in production.</dd></div>
+      <div class="term"><dt>CVE</dt><dd>An ID for one specific, publicly known bug, such as CVE-2021-23337.</dd></div>
+      <div class="term"><dt>CWE (weakness type)</dt><dd>MITRE's catalogue of kinds of bug, such as "code injection" (CWE-94). Each entry lists what that kind of bug can let an attacker do.</dd></div>
+      <div class="term"><dt>CVSS</dt><dd>A standard description of a bug's severity. The tool uses its parts, not its 0–10 number.</dd></div>
+      <div class="term"><dt>Attack vector (AV)</dt><dd>Where the attacker must be: over the network (N), on a nearby network (A), on the machine (L) or physically present (P).</dd></div>
+      <div class="term"><dt>Privileges required (PR)</dt><dd>What account is needed: none (N), an ordinary user (L), or an admin (H).</dd></div>
+      <div class="term"><dt>User interaction (UI)</dt><dd>Whether a victim has to do something, like click a link (R), or not (N).</dd></div>
+      <div class="term"><dt>Confidentiality, integrity, availability (C, I, A)</dt><dd>How badly a bug can expose data, change things, or take the service down: none, Low or High.</dd></div>
+      <div class="term"><dt>EPSS</dt><dd>The estimated chance someone tries to exploit a bug in the next 30 days, from 0 to 1.</dd></div>
+      <div class="term"><dt>KEV</dt><dd>The US cybersecurity agency's list of bugs known to have been used in real attacks.</dd></div>
+      <div class="term"><dt>NVD</dt><dd>The US government's public database of CVEs, used to fill gaps in Trivy's data.</dd></div>
+      <div class="term"><dt>Misconfiguration</dt><dd>A risky setting, for example in a cloud set-up file or a Dockerfile.</dd></div>
+      <div class="term"><dt>Secret</dt><dd>A password, key or token left in a file.</dd></div>
+      <div class="term"><dt>Starting point</dt><dd>Where an attacker begins: anyone on the internet, a logged-in user, someone on the machine, or a poisoned library.</dd></div>
+      <div class="term"><dt>Stepping stone</dt><dd>Something gained mid-attack that unlocks the next step, such as "privileged user", "read files" or a stolen key.</dd></div>
+      <div class="term"><dt>Goal</dt><dd>An outcome an attacker wants: run code, read or change data, take the service down, escalate privileges, steal credentials.</dd></div>
+      <div class="term"><dt>Likelihood × impact</dt><dd>How likely the chain is to work, times how bad the result is. This sets the ranking.</dd></div>
+      <div class="term"><dt>Link confidence</dt><dd>How sure the tool is that one step really leads to the next. Shown beside the score.</dd></div>
+      <div class="term"><dt>Runtime vs build-time chain</dt><dd>An attack on the running app, versus one on the machines that build it.</dd></div>
+    </dl>
+  </section>
+
+  <section id="index">
+    <span class="eyebrow">Every decision</span>
+    <div class="prose">
+      <h2>All 73 decisions in one line each</h2>
+      <p>Grouped by what they're about. Where a later decision replaced part of an earlier one, the earlier one says so.</p>
+    </div>
+    <div class="index">
+      <details>
+        <summary>What the tool is, and what goes in <span class="muted">· 14 decisions · stages 1–2</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-001</span><span>You run Trivy yourself and give the tool one JSON report file.</span></li>
+          <li><span class="id">D-002</span><span>Trivy scans your project folder, not a container image.</span></li>
+          <li><span class="id">D-003</span><span>Library vulnerabilities, misconfigurations and secrets can be chain steps; operating-system packages are left out.</span></li>
+          <li><span class="id">D-004</span><span>Development-only libraries are included in the scan.</span></li>
+          <li><span class="id">D-006</span><span>It's for your own projects.</span></li>
+          <li><span class="id">D-007</span><span>Built for one small app, under about 50,000 lines.</span></li>
+          <li><span class="id">D-014</span><span>A personal project, public but not aimed at other users yet.</span></li>
+          <li><span class="id">D-046</span><span>Only Trivy's current report format is accepted.</span></li>
+          <li><span class="id">D-059</span><span>You can list folders to ignore; none are ignored by default.</span></li>
+          <li><span class="id">D-061</span><span>Static only: it never contacts or tests a running system.</span></li>
+          <li><span class="id">D-062</span><span>Old-format reports are refused; untested Trivy versions get a warning.</span></li>
+          <li><span class="id">D-063</span><span>Tested against Trivy 0.77.0.</span></li>
+          <li><span class="id">D-064</span><span>Signs of a wrong scan command give a warning with the right command.</span></li>
+          <li><span class="id">D-073</span><span>Juice Shop's scan is the reference project; the capability list is no longer provisional.</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>Extra facts looked up online <span class="muted">· 7 decisions · stage 3</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-009</span><span>Adds weakness types, exploit odds (EPSS), the known-exploited list (KEV) and NVD details.</span></li>
+          <li><span class="id">D-010</span><span>Fetched fresh every run; no cache.</span></li>
+          <li><span class="id">D-011</span><span>A failed source doesn't stop the run; the report says what's missing.</span></li>
+          <li><span class="id">D-012</span><span>An NVD key is optional and never shown.</span></li>
+          <li><span class="id">D-024</span><span>NVD is asked only to fill gaps, or about every bug when a key is set.</span></li>
+          <li><span class="id">D-065</span><span>The full weakness-type catalogue is downloaded each run.</span></li>
+          <li><span class="id">D-066</span><span>If that fails, the run continues on CVSS alone, flagged.</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>Where an attacker can start <span class="muted">· 12 decisions · stage 4</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-008</span><span>Exposure is guessed from the libraries. <span class="sup">Partly replaced by D-036.</span></span></li>
+          <li><span class="id">D-032</span><span>Four starting points: internet, logged-in user, on the machine, poisoned library.</span></li>
+          <li><span class="id">D-033</span><span>Chains needing an unavailable start are still shown, below all others.</span></li>
+          <li><span class="id">D-034</span><span>"On the machine" counts only if guessed or set by you.</span></li>
+          <li><span class="id">D-035</span><span>If the internet start is available, so is a logged-in user.</span></li>
+          <li><span class="id">D-036</span><span>Guessed from runtime libraries, with an optional override. <span class="sup">Partly replaced by D-060.</span></span></li>
+          <li><span class="id">D-037</span><span>The override sets an app type, then switches single starting points on or off.</span></li>
+          <li><span class="id">D-039</span><span>CVSS "network" or "nearby network" means the internet start, "local" means on the machine, "physical" is never a step.</span></li>
+          <li><span class="id">D-043</span><span>The guessing rules are drafted from real data. <span class="sup">Partly replaced by D-073: drafted from Juice Shop.</span></span></li>
+          <li><span class="id">D-044</span><span>A poisoned library can start either kind of chain.</span></li>
+          <li><span class="id">D-060</span><span>Settings that put the app on the internet count as evidence of exposure.</span></li>
+          <li><span class="id">D-067</span><span>A poisoned-library start needs a malicious-package finding in the report.</span></li>
+          <li><span class="id q">Q-022</span><span>Open: the library → starting point rules and the app-type table.</span></li>
+          <li><span class="id q">Q-016</span><span>Open: does Trivy report malicious packages at all?</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>What each finding needs and gives <span class="muted">· 20 decisions · stage 5</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-020</span><span>Library bugs: "needs" from CVSS, "gives" from weakness type plus CVSS.</span></li>
+          <li><span class="id">D-021</span><span>Misconfigurations and secrets: a hand-written table, with a general rule as backup.</span></li>
+          <li><span class="id">D-022</span><span>All of a bug's weakness types are kept, each weighted by fit; the weight sets confidence only.</span></li>
+          <li><span class="id">D-023</span><span>A short custom list of capabilities, drafted from real data. <span class="sup">Partly replaced by D-073.</span></span></li>
+          <li><span class="id">D-047</span><span>The misconfiguration table is keyed by check ID, such as AWS-0053.</span></li>
+          <li><span class="id">D-048</span><span>The secrets table is keyed by Trivy's category, such as AsymmetricPrivateKey.</span></li>
+          <li><span class="id">D-049</span><span>The backup rule is chosen by provider and service, such as aws/ec2.</span></li>
+          <li><span class="id">D-050</span><span>The list of starting points, stepping stones and goals. <span class="sup">Partly replaced by D-072 and D-073.</span></span></li>
+          <li><span class="id">D-051</span><span>A weakness type's effect counts only if CVSS backs it up.</span></li>
+          <li><span class="id">D-052</span><span>Vague effects fall back to CVSS alone, which never says "run code".</span></li>
+          <li><span class="id">D-053</span><span>XSS-type bugs give control of a victim's browser, not the server.</span></li>
+          <li><span class="id">D-054</span><span>CVSS v4 details are read as well as v3.</span></li>
+          <li><span class="id">D-055</span><span>"Bypasses a protection" means a login bypass only for login and permission weaknesses.</span></li>
+          <li><span class="id">D-056</span><span>Admin-only bugs need a "privileged user" step first.</span></li>
+          <li><span class="id">D-057</span><span>Stolen credentials are typed by what they open. <span class="sup">Partly replaced by D-072.</span></span></li>
+          <li><span class="id">D-058</span><span>Tidying-up settings give nothing and aren't steps; they're counted.</span></li>
+          <li><span class="id">D-069</span><span>"Gain privileges" counts only with a High integrity score.</span></li>
+          <li><span class="id">D-070</span><span>Login and browser weakness lists: named starters plus all their sub-types.</span></li>
+          <li><span class="id">D-071</span><span>Which secret categories are cloud keys, signing keys, publishing tokens or other tokens.</span></li>
+          <li><span class="id">D-072</span><span>A fourth credential type: tokens that can publish code or packages.</span></li>
+          <li><span class="id q">Q-024</span><span>Open: can a vague weakness type make a bug "run code" by itself?</span></li>
+          <li><span class="id q">Q-025</span><span>Open: when sources disagree about a bug's CVSS details, whose are used?</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>Building chains <span class="muted">· 9 decisions · stage 6</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-005</span><span>A chain: two or more weaknesses that, in order, achieve what none could alone.</span></li>
+          <li><span class="id">D-016</span><span>A step links to the next when it gives what the next needs.</span></li>
+          <li><span class="id">D-017</span><span>Every step is a real finding from the report.</span></li>
+          <li><span class="id">D-018</span><span>At most three steps by default; you can change it.</span></li>
+          <li><span class="id">D-019</span><span>Only chains of two or more findings are reported.</span></li>
+          <li><span class="id">D-025</span><span>A chain must end in a goal.</span></li>
+          <li><span class="id">D-028</span><span>Development-only libraries form separate build-time chains.</span></li>
+          <li><span class="id">D-029</span><span>No repeated findings; reordered duplicates are shown once.</span></li>
+          <li><span class="id">D-045</span><span>Misconfigurations and secrets can join either kind of chain.</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>Goals and scoring <span class="muted">· 9 decisions · stage 7</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-026</span><span>Score = likelihood × impact; step chances multiply.</span></li>
+          <li><span class="id">D-027</span><span>Step chance: EPSS, a minimum for known-exploited bugs, fixed values for settings and secrets.</span></li>
+          <li><span class="id">D-030</span><span>Goals: run code, read data, change data, take the service down, privilege escalation, credential theft.</span></li>
+          <li><span class="id">D-031</span><span>Privilege escalation and credential theft can end a chain, or sit in the middle.</span></li>
+          <li><span class="id">D-038</span><span>Build-time goals: code on a developer or build machine, stealing build secrets, tampering with what's shipped.</span></li>
+          <li><span class="id">D-040</span><span>Steps needing a victim's action are allowed but less likely.</span></li>
+          <li><span class="id">D-041</span><span>Runtime order: run code &gt; read or change data &gt; privilege escalation ≈ credential theft &gt; service down.</span></li>
+          <li><span class="id">D-042</span><span>Build-time order: tampering with what's shipped = run code &gt; build-machine code &gt; build secrets.</span></li>
+          <li><span class="id">D-068</span><span>One ranked list, each chain tagged runtime or build-time.</span></li>
+          <li><span class="id q">Q-011</span><span>Open: the actual numbers.</span></li>
+        </ul>
+      </details>
+      <details>
+        <summary>The report <span class="muted">· 2 decisions · stage 8</span></summary>
+        <ul class="decs">
+          <li><span class="id">D-013</span><span>Secret values are never shown, even partly.</span></li>
+          <li><span class="id">D-015</span><span>The report helps you see combined risk, prioritise fixes, explain to non-specialists, and learn.</span></li>
+          <li><span class="id q">Q-023</span><span>Open: format and layout.</span></li>
+        </ul>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Written 8 December 2026 from decisions up to D-073 and the Juice Shop scan (<code>Research/trivy/reports/juice-shop.json</code>, Trivy 0.77.0). EPSS values change daily. See also the <a href="explainer.html">project primer</a> and the <a href="planning/diagrams/viewer.html">interactive diagrams</a>.
+</footer>
+</html>

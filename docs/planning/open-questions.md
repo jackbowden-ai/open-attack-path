@@ -43,3 +43,15 @@ Entry format:
 - Type: question
 - Blocks: Pipeline stage 8 (writing the report) and the report box in diagrams 01 and 02.
 - Notes: Not yet discussed in an interview. Already required: one ranked list with runtime and build-time chains tagged (D-068), secrets redacted (D-013), data gaps, NVD mode and missing CWE data stated (D-011, D-024, D-066), Trivy version and warnings shown (D-062, D-064), the start position and its source shown (D-033, D-036), and readable by technical and non-specialist readers (D-015). Still to ask: file format (Markdown, HTML, JSON, SARIF), what each chain shows, remediation and the cheapest link to break.
+
+## Q-024: Can a broad CWE make a finding "code execution" on its own?
+- Area: Chain model
+- Type: question
+- Blocks: The code-execution rule in D-051, and so which chains end in the top goal.
+- Notes: Found while writing the decision walkthrough (2026-12-08). express-jwt CVE-2020-15084 (juice-shop) is an authorization bypass with CWE-285 and CWE-863. Both are broad, Class-level CWEs whose catalogue entries list "Execute Unauthorized Code or Commands", and NVD's CVSS gives integrity High, so D-051 turns the bypass into code execution by itself. D-022's weights lower link confidence but drop nothing. Options to discuss: allow code execution only from Base or Variant CWEs, or only from the highest-weighted CWE, or keep it and rely on confidence.
+
+## Q-025: When Trivy gives several CVSS vectors for one vulnerability, which one is used?
+- Area: Chain model / Inputs and detection
+- Type: question
+- Blocks: "Requires" (D-020, D-039, D-056), the victim-interaction reduction (D-040), and so which chains are found and how they score.
+- Notes: Found while writing the decision walkthrough (2026-12-08). Trivy's `CVSS` field holds one vector per source. In juice-shop, 179 vulnerabilities have a GHSA vector, 121 Red Hat and 43 NVD. They can disagree: for express-jwt CVE-2020-15084, NVD says `AV:N/AC:L/PR:N/UI:N` (no account, no victim) while GitHub says `AV:N/AC:H/PR:L/UI:R/S:C` (logged-in user, victim must act). D-022 weights CWE sources, but no decision picks a CVSS source.
