@@ -14,17 +14,18 @@ Entry format:
 
 ---
 
-## Q-005: Which Trivy versions / JSON schema versions must be supported?
+## Q-005: Which Trivy versions within SchemaVersion 2 are tested, and how are other reports handled?
 - Area: Inputs and detection
 - Type: question
 - Blocks: Input parser and test fixtures.
-- Notes: The parser is tied to Trivy's native JSON schema (D-001). Not urgent until implementation planning.
+- Notes: Schema version settled by D-046 (SchemaVersion 2 only). Still open: which Trivy versions the parser is tested against, and what happens with a legacy report or one from an untested version (refuse, or warn). Trivy's compatibility page says incompatible field changes should bump SchemaVersion but are not always flagged as breaking in release notes, so field changes can arrive without a version bump (see Q-018). Since v0.69 the report records the Trivy version that produced it. Suggested on 2026-12-08, not yet confirmed: record that version in the report and warn when it is older than the tested range.
 
 ## Q-006: How does the tool handle a report produced with the wrong Trivy flags?
 - Area: Inputs and detection
 - Type: question
 - Blocks: Input validation, and whether the report can claim to cover misconfigurations and dev dependencies.
 - Notes: Trivy's defaults conflict with D-003/D-004. Misconfig scanning is off by default and dev dependencies are excluded by default. The needed command is `trivy fs --scanners vuln,secret,misconfig --include-dev-deps --format json -o report.json <repo>`. The JSON doesn't record which flags were used, so the tool can only infer (e.g. no `config` results, no `Dev: true` packages). Options: warn, refuse, or just document the required command.
+  - 2026-12-08: in Trivy v0.77.0, `--include-dev-deps` help text says it is supported for npm, yarn and gradle only; the changelog adds poetry, pnpm and Composer. For other ecosystems a missing `Dev: true` says nothing about the flag, so "no dev packages" can't reliably detect a wrong scan; D-028's "assume runtime" applies. `--list-all-pkgs` now defaults to true. `Research/trivy/` runs Trivy with the required flags.
 
 ## Q-009: Is open-attack-path static-only, or will it ever validate chains against running systems?
 - Area: Scope and safety
@@ -37,6 +38,15 @@ Entry format:
 - Type: question
 - Blocks: Capability matching (D-016, D-020, D-021), the curated misconfiguration/secret table, and impact values (Q-011).
 - Notes: D-023 says to draft it from real data. Needs a Trivy report from one of the user's projects: `trivy fs --scanners vuln,secret,misconfig --include-dev-deps --format json -o report.json <repo>`, then `/trivy-inspect` and `/cve-lookup` on its CVEs. Trivy isn't installed on this machine yet. The same report is used to draft the exposure inference rules and the app-type → positions table (D-043, D-037).
+  - 2026-12-08: the user agreed to a **provisional** draft from the demo report in `.claude/Trivy/` (Trivy's `knqyf263/vuln-image`, legacy format). Only its 17 app-dependency CVEs are usable, enriched via NVD; it has no CWE/CVSS, misconfigurations or secrets. The draft must be rechecked against a SchemaVersion 2 report from the user's own repo.
+  - 2026-12-08: Trivy's integration-test golden files (`integration/testdata/*.json.golden` on `main`) are SchemaVersion 2 and add 11 more vulnerabilities with CWE and CVSS (e.g. Spring4Shell CWE-94, jackson-databind CWE-502), 10 misconfigurations (Dockerfile, Helm/Kubernetes, Terraform/AWS) and 2 secrets. They come from a test fixture database, one finding class per file, so they show the format but not a realistic project.
+  - When installing Trivy: a supply-chain compromise in March 2026 (CVE-2026-33634 / GHSA-69fq-xp46-6x23) published a malicious v0.69.4 release and malicious v0.69.5/v0.69.6 Docker Hub images. Install a current release from the official GitHub releases page and verify its sigstore signature.
+
+## Q-018: What identifier keys the curated misconfiguration table?
+- Area: Chain model / Inputs and detection
+- Type: question
+- Blocks: The curated table (D-021).
+- Notes: Found 2026-12-08 in Trivy's current golden reports: a Dockerfile check has `ID: "DS-0002"`, `Namespace: "builtin.dockerfile.DS002"` and no `AVDID` field. The vuln-data reference (and older Trivy versions) list `ID` as `DS002` with a separate `AVDID` of `AVD-DS-0002`. If the ID format changes between Trivy versions, the table needs a stable key or a normalisation rule (e.g. strip the hyphen and the `AVD-` prefix). Confirm against a report from the Trivy version actually used.
 
 ## Q-011: What are the numeric values in scoring?
 - Area: Chain model
