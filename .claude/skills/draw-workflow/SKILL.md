@@ -10,8 +10,8 @@ Purpose: make the plan visible as well as readable. Diagrams show only what has 
 
 ## Steps
 
-1. **Load context.** Read `docs/planning/decisions.md`, `docs/planning/open-questions.md`, `docs/planning/diagrams/README.md` and every diagram in `docs/planning/diagrams/`.
-2. **Find what changed.** Look for decisions newer than each diagram's "Based on decisions up to D-xxx" line, open questions that have been answered, or the area named in the arguments.
+1. **Find what changed** without reading the records in full. Run `python -I .claude/skills/draw-workflow/build_viewer.py --changes` from the repo root. For each diagram it lists the decisions newer than its "Based on decisions up to D-xxx" line, and the IDs it cites that have since been answered or superseded. It also lists open questions no diagram shows, then prints the area, decision and supersedes line of each new decision. It takes under a second and doesn't run Mermaid.
+2. **Load only what that needs.** Read the diagrams it names (and any the arguments name). If you need more of an entry than the report shows, get it with Grep (e.g. `^## D-061` with a few lines of context) rather than reading `decisions.md` or `open-questions.md` whole. Read `docs/planning/diagrams/README.md` only when adding a diagram.
 3. **Update existing diagrams first.** If a decision fills a dashed OPEN box, changes a stage, or adds an element, edit that diagram and bump its "Based on decisions up to" line. Answered questions lose their OPEN marker. Updates don't need asking.
 4. **Consider new diagrams.** Pick the type by what the decisions describe:
 
@@ -25,10 +25,11 @@ Purpose: make the plan visible as well as readable. Diagrams show only what has 
 
    Only add a diagram that shows something the existing ones don't. Propose it to the user in one line (what it shows and why) and draw it once they agree.
 5. **Write** each new diagram as `docs/planning/diagrams/NN-short-name.md` (next free number). Give it a title, one sentence on what it shows, a "Based on decisions up to D-xxx" line, one Mermaid block with short box titles, and a "Box details" table (see Conventions). Add it to the list in `docs/planning/diagrams/README.md`.
-6. **Render and check** every new or changed diagram (commands below). Fix any syntax error or table warning, then rebuild the viewer and re-render the PNGs. Open the PNG with the Read tool and check the layout: no clipped or awkwardly split text, readable arrows, nothing overlapping. Adjust and re-render until it reads well.
+6. **Build and check** (command below). Change existing diagrams with small Edit calls rather than rewriting whole files. The build reports Mermaid syntax errors and these warnings in text, with no image needed: boxes without a Box details row, rows without a box, cited questions that have been answered, superseded decisions, IDs in no record, and a missing "Based on" line. Fix every warning. A `check:` line (a decision superseded in part, without the newer one cited) needs a judgement: cite the newer decision if the box depends on what changed.
+   Look at the result only when the layout could have changed. That means a new diagram, boxes or arrows added or removed, or a change to `viewer_template.html`. Then open `viewer.html#NN` in a browser (Chrome DevTools MCP), take **one** screenshot of that diagram, and check for awkwardly split titles, arrows that are hard to follow, or overlaps. For wording changes inside existing boxes or the details table, the build output is enough.
 7. **Raise a new pull request.** The user wants this every time diagrams are drawn, following the Git workflow in `CLAUDE.md`.
    - Fetch, then create a new branch from the latest `origin/main` (e.g. `planning/<area>`). Never reuse a branch whose pull request is open or merged.
-   - Commit the diagrams (sources, PNGs and the rebuilt `viewer.html`) together with the planning records changed in the same interview (`decisions.md`, `open-questions.md`, diagrams README).
+   - Commit the diagrams (sources and the rebuilt `viewer.html`) together with the planning records changed in the same interview (`decisions.md`, `open-questions.md`, diagrams README).
    - Push the new branch (never force-push) and open a new pull request against `main` that summarises the decisions and diagram changes. Use `gh` if it's installed. Otherwise use the GitHub REST API with the credential Git already stores (`git credential fill` for host `github.com`), passing the token straight into the request and never printing it.
 8. **Report** which diagrams were added or updated, what changed in each, which OPEN placeholders remain, and the pull request link.
 
@@ -73,28 +74,17 @@ Purpose: make the plan visible as well as readable. Diagrams show only what has 
 
 ## Rendering
 
-### Interactive viewer
-
 From the repo root, after any diagram or planning-record change:
 
 ```
 python -I .claude/skills/draw-workflow/build_viewer.py
 ```
 
-- It rebuilds `docs/planning/diagrams/viewer.html` from every `NN-*.md` diagram, `decisions.md` and `open-questions.md`. The file works offline and is committed. Never edit it by hand: change `viewer_template.html` (page, styles, behaviour) or `build_viewer.py` (dark theme, Mermaid settings) instead.
+- It checks the records against the diagrams (step 6), then rebuilds `docs/planning/diagrams/viewer.html` from every `NN-*.md` diagram, `decisions.md` and `open-questions.md`. The file works offline and is committed. Never edit it by hand: change `viewer_template.html` (page, styles, behaviour) or `build_viewer.py` (dark theme, Mermaid settings) instead.
 - Each diagram is drawn as SVG by the same Mermaid CLI, with the ELK layout and a dark theme. The light `classDef` colours in the sources are swapped for dark ones with the same meaning; a new class name needs a dark entry in `DARK_CLASSDEF`.
 - Features: pan and zoom (sharp at any zoom), click a box for its Box details row and to trace everything before and after it (flowcharts only), click a D-/Q- ID to read the entry, and "Highlight OPEN" (`O`) to dim everything decided. Links to one box: `viewer.html#02/s5`.
-- To check it, open it in a browser (Chrome DevTools MCP or Edge) and look at each changed diagram.
-
-### PNG snapshots
-
-Still made for now, because `docs/explainer.html` shows them as thumbnails. From the repo root in Git Bash:
-
-```
-PUPPETEER_SKIP_DOWNLOAD=true npx -y -p @mermaid-js/mermaid-cli mmdc -p "<skill base directory>/puppeteer-edge.json" -i docs/planning/diagrams/NN-name.md -o docs/planning/diagrams/NN-name.png -b white -s 1.5
-```
-
-- For Markdown input mmdc writes `NN-name-1.png`. Rename it to `NN-name.png`, replacing the old image.
-- `puppeteer-edge.json` points mmdc at the Microsoft Edge already installed on this machine, so no Chromium download is needed. If Edge isn't at that path, find it and update the file.
+- The output is deterministic: rebuilding unchanged sources gives an identical file, so a PR diff shows only real changes. Don't read `viewer.html` into context; the build's one-line summary and warnings are all you need.
+- There are no PNG snapshots any more (dropped 2026-12-08). `docs/explainer.html` links its diagram cards to `viewer.html#NN` instead.
+- `puppeteer-edge.json` points the Mermaid CLI at the Microsoft Edge already installed on this machine, so no Chromium download is needed. If Edge isn't at that path, find it and update the file.
 - The first run downloads the Mermaid CLI from npm (cached afterwards).
 - Render only locally. Never paste diagrams into online renderers: they contain planning details.

@@ -2,7 +2,15 @@
 
 Planning tool, not part of the product. Standard library only. Run from the repo root:
 
-    python -I .claude/skills/draw-workflow/build_viewer.py
+    python -I .claude/skills/draw-workflow/build_viewer.py            # check the records, then build
+    python -I .claude/skills/draw-workflow/build_viewer.py --changes  # what changed since each diagram, no build
+
+--changes prints, for each diagram, the decisions newer than its "Based on decisions up to" line and
+the IDs it cites that were since answered or superseded, then the text of those new decisions. Use it
+instead of reading decisions.md and open-questions.md in full. It does not run Mermaid.
+
+A build first checks the planning records against the diagrams (see check_records) and prints any
+warnings; it never needs an image to do that.
 
 For each docs/planning/diagrams/NN-*.md it takes the Mermaid block, swaps the light class colours
 for dark ones, and has the Mermaid CLI (through npx, using the local Edge browser) draw it as SVG.
@@ -102,7 +110,7 @@ def parse_entries(path, kind):
             continue
         m = re.match(rf"^## ({kind}-\d{{3}}): (.*)$", line)
         if m:
-            current = {"kind": kind, "title": m.group(2).strip(), "fields": [], "supersededBy": [], "_raw": line}
+            current = {"kind": kind, "title": m.group(2).strip(), "fields": [], "supersededBy": [], "supersededInPart": [], "_raw": line}
             entries[m.group(1)] = current
             continue
         if line.startswith("## ") or line.strip() == "---":
@@ -136,9 +144,10 @@ def load_records():
             mentions.setdefault(other, set()).add(eid)
         for k, v, _ in e["fields"]:
             if k == "Supersedes":
+                key = "supersededInPart" if "in part" in v.lower() else "supersededBy"
                 for old in ids_in(v):
                     if old in entries:
-                        entries[old]["supersededBy"].append(eid)
+                        entries[old][key].append(eid)
     for e in entries.values():
         del e["_raw"]
     return entries, {k: sort_ids(mentions[k]) for k in sort_ids(mentions)}
@@ -193,6 +202,83 @@ def check_details(d):
         print(f"  warning: {d['file']}: Box details row '{n}' matches no box")
 
 
+def num_of(eid):
+    return int(eid[2:])
+
+
+def latest_decision(entries):
+    ds = [e for e in entries if e.startswith("D-")]
+    return max(ds, key=num_of) if ds else None
+
+
+def stale_ids(d, entries, mentions):
+    """IDs a diagram cites that are no longer current: answered questions, superseded decisions, unknown IDs."""
+    out = []
+    for i in d["ids"]:
+        e = entries.get(i)
+        if e is None:
+            where = mentions.get(i)
+            if i.startswith("Q-") and where:
+                out.append(f"{i} is no longer open (mentioned in {', '.join(where)})")
+            elif not where:
+                out.append(f"{i} is in no planning record (typo?)")
+        elif e["supersededBy"]:
+            out.append(f"{i} is superseded by {', '.join(e['supersededBy'])}")
+        else:
+            missing = [n for n in e["supersededInPart"] if n not in d["ids"]]
+            if missing:
+                out.append(f"check: {i} is superseded in part by {', '.join(missing)}, which the diagram doesn't cite")
+    return out
+
+
+def check_records(diagrams, entries, mentions):
+    """Warnings a build prints: table mismatches, stale IDs, diagrams behind the latest decision."""
+    latest = latest_decision(entries)
+    behind = []
+    for d in diagrams:
+        check_details(d)
+        for msg in stale_ids(d, entries, mentions):
+            level, msg = ("check", msg[7:]) if msg.startswith("check: ") else ("warning", msg)
+            print(f"  {level}: {d['file']}: {msg}")
+        if d["basedOn"] and latest and num_of(d["basedOn"]) < num_of(latest):
+            behind.append(d["file"])
+        if not d["basedOn"]:
+            print(f"  warning: {d['file']}: no 'Based on decisions up to D-xxx' line")
+    if behind:
+        print(f"  note: {len(behind)} diagram(s) are based on decisions before {latest}; run with --changes")
+
+
+def report_changes(diagrams, entries, mentions):
+    latest = latest_decision(entries)
+    print(f"Latest decision: {latest}")
+    new_ids = set()
+    print("\nPer diagram:")
+    for d in diagrams:
+        base = num_of(d["basedOn"]) if d["basedOn"] else 0
+        new = [i for i in entries if i.startswith("D-") and num_of(i) > base]
+        new_ids.update(new)
+        stale = stale_ids(d, entries, mentions)
+        status = f"new since {d['basedOn']}: {', '.join(new)}" if new else "up to date"
+        print(f"  {d['file']}: {status}")
+        for msg in stale:
+            print(f"    {msg}")
+    drawn = set().union(*(set(d["ids"]) for d in diagrams)) if diagrams else set()
+    undrawn = [i for i in entries if i.startswith("Q-") and i not in drawn]
+    if undrawn:
+        print("\nOpen questions not in any diagram:")
+        for i in sort_ids(undrawn):
+            print(f"  {i}: {entries[i]['title']}")
+    if new_ids:
+        print("\nNew decisions:")
+        for i in sort_ids(new_ids):
+            e = entries[i]
+            fields = {k: v for k, v, _ in e["fields"]}
+            print(f"\n## {i}: {e['title']}")
+            for k in ("Area", "Decision", "Supersedes"):
+                if fields.get(k) and fields[k].lower() not in ("none", "-", "n/a"):
+                    print(f"- {k}: {fields[k]}")
+
+
 def darken(mermaid):
     def swap(m):
         name = m.group(2)
@@ -237,8 +323,10 @@ def main():
         raise SystemExit("Run from the repo root (docs/planning/diagrams not found)")
     entries, mentions = load_records()
     diagrams = [parse_diagram(p) for p in sorted(DIAGRAMS.glob("[0-9][0-9]-*.md"))]
-    for d in diagrams:
-        check_details(d)
+    if "--changes" in sys.argv[1:]:
+        report_changes(diagrams, entries, mentions)
+        return 0
+    check_records(diagrams, entries, mentions)
 
     with tempfile.TemporaryDirectory() as tmp:
         cfg = Path(tmp) / "mermaid-config.json"
